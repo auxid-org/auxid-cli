@@ -12,6 +12,10 @@ modules = ["ianet.net"]
 exclude = []
 
 [versions]
-"0.15.6" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+"0.15.8" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
 "0.15.7" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+"0.15.6" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
 "0.15.5" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+
+[sha256]
+"d7619b8ebb8c7f1d48eceab20bcabb424309b4b7" = "47c495c3768020ac8a1994ec2bef305020ac50a350782ef4f86f92f6f44481ef"

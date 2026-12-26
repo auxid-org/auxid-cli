@@ -1,0 +1,14 @@
+[package]
+name = "lavista"
+about = "Desktop apps whose window content is a web page. Linux needs GTK 4 and WebKitGTK 6 (libgtk-4-dev and libwebkitgtk-6.0-dev on Ubuntu)"
+url = "https://github.com/auxid-org/lavista.git"
+license = "Apache-2.0"
+target = "LaVista"
+modules = ["lavista"]
+exclude = ["third_party/"]
+
+[versions]
+"0.15.8" = "5a39056723079b5775283e666525faf2acfa6f51"
+
+[sha256]
+"5a39056723079b5775283e666525faf2acfa6f51" = "826baeb7d925f3fe9832c2f18c1c48facc7da0ebcd7e9a0a322037b8518aee19"

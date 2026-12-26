@@ -1,0 +1,16 @@
+[package]
+name = "impaws"
+about = "Loads 3D assets: glTF, FBX, OBJ, STL and PLY, with their materials, skeletons and animations"
+url = "https://github.com/auxid-org/impaws.git"
+license = "Apache-2.0"
+target = "impaws"
+needs = ["iamath"]
+submodules = ["vendor/cgltf", "vendor/ufbx"]
+modules = ["impaws"]
+exclude = ["vendor/"]
+
+[versions]
+"0.15.8" = "78450e1a0c2adf5fe9047cbf2b24c282aa2b2abf"
+
+[sha256]
+"78450e1a0c2adf5fe9047cbf2b24c282aa2b2abf" = "08f9f34a7f5ecb7400da817aec2277ea80504d08c7a55511a62466c64b67e33e"

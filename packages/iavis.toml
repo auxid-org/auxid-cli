@@ -1,0 +1,15 @@
+[package]
+name = "iavis"
+about = "3D scenes and 2D canvases on the GPU, on top of iaghi"
+url = "https://github.com/auxid-org/iavis.git"
+license = "Apache-2.0"
+target = "IAVis"
+needs = ["iamath", "iaghi"]
+modules = ["iavis", "iavis.canvas2d", "iavis.scene2d", "iavis.spatial", "iavis.text"]
+exclude = []
+
+[versions]
+"0.15.8" = "1c22c08a475ef5029b2c98ac415be5d7e48da8fc"
+
+[sha256]
+"1c22c08a475ef5029b2c98ac415be5d7e48da8fc" = "78188ae90bcbb319cc0441f79b53417dbef8f0727ab578432d80cbbacb0cd8d2"

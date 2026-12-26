@@ -11,6 +11,7 @@
 
 #include "cases.hpp"
 #include "database.hpp"
+#include "packages.hpp"
 #include "paint.hpp"
 #include "fuzz.hpp"
 #include "profile.hpp"
@@ -919,6 +920,8 @@ namespace cli
     fs::current_path(p->root, failed);
     if (failed)
       return fail("cannot enter " + p->root.string());
+    if (const std::string wrong = check_packages(*p); !wrong.empty())
+      return fail(wrong);
     const auto tree = configure(*p, w, from);
     if (!tree)
       return 2;

@@ -15,11 +15,15 @@
 #include "create.hpp"
 #include "paint.hpp"
 #include "places.hpp"
+#include "system.hpp"
 #include "toml.hpp"
 
 #include <llvm/ADT/STLExtras.h>
 #include <llvm/ADT/StringExtras.h>
 #include <llvm/Support/FileSystem.h>
+#include <llvm/Support/MemoryBuffer.h>
+#include <llvm/Support/Program.h>
+#include <llvm/Support/SHA256.h>
 #include <llvm/Support/raw_ostream.h>
 
 #include <algorithm>
@@ -37,6 +41,7 @@ namespace cli
     {
       std::string name;
       std::string commit;
+      std::string hash; // Of its files, as hash_of() makes it.
     };
 
     struct Package
@@ -51,6 +56,8 @@ namespace cli
       Args modules;
       std::string parts_variable;    // Tells the CMake of a repository with several parts which ones to build.
       Args parts;                    // This one, and those that it needs.
+      Args needs;                    // Other packages, which are added first.
+      Args submodules;               // Its own git submodules that a build needs. Never its libauxid.
       Args replaced_by;              // The packages to use now. Its versions stay valid.
       Args exclude;                  // Other people's code in it.
       std::vector<Version> versions; // The newest is first.
@@ -73,14 +80,18 @@ namespace cli
           return {};
         }
         Package p;
+        std::map<std::string, std::string> hashes;
         const std::map<std::string, std::string *> texts = {
             {"name", &p.name},     {"about", &p.about},   {"url", &p.url},   {"license", &p.license},
             {"target", &p.target}, {"folder", &p.folder}, {"code", &p.code}, {"parts_variable", &p.parts_variable}};
-        const std::map<std::string, Args *> lists = {
-            {"modules", &p.modules}, {"exclude", &p.exclude}, {"parts", &p.parts}, {"replaced_by", &p.replaced_by}};
+        const std::map<std::string, Args *> lists = {{"modules", &p.modules},       {"exclude", &p.exclude},
+                                                     {"parts", &p.parts},           {"needs", &p.needs},
+                                                     {"submodules", &p.submodules}, {"replaced_by", &p.replaced_by}};
         for (const Setting &s : *settings)
           if (s.table == "versions" && !s.is_list)
-            p.versions.push_back({s.key, s.values[0]});
+            p.versions.push_back({s.key, s.values[0], ""});
+          else if (s.table == "sha256" && !s.is_list)
+            hashes[s.key] = s.values[0];
           else if (const auto l = lists.find(s.key); s.table == "package" && l != lists.end() && s.is_list)
             *l->second = s.values;
           else if (const auto t = texts.find(s.key); s.table == "package" && t != texts.end() && !s.is_list)
@@ -90,6 +101,13 @@ namespace cli
             why = file + ":" + std::to_string(s.line) + ": '" + s.key + "' is unknown";
             return {};
           }
+        for (Version &v : p.versions)
+          v.hash = hashes[v.commit];
+        if (any_of(p.versions, [](const Version &v) { return v.hash.size() != 64; }))
+        {
+          why = file + " has a version without its sha256";
+          return {};
+        }
         if (p.name.empty() || p.url.empty() || p.target.empty() || p.versions.empty() ||
             p.parts.empty() != p.parts_variable.empty())
         {
@@ -137,6 +155,94 @@ namespace cli
       return fs::exists(dir / ".git")
                  ? StringRef(output_of("git", {"-C", dir.string(), "rev-parse", "HEAD"})).trim().str()
                  : "";
+    }
+
+    auto git_in(const fs::path &dir, Args more) -> Args
+    {
+      more.insert(more.begin(), {"--no-replace-objects", "-C", dir.string()});
+      return more;
+    }
+
+    auto is_changed(const fs::path &dir) -> bool
+    {
+      return !output_of("git", git_in(dir, {"status", "--porcelain", "--ignore-submodules=all"})).empty();
+    }
+
+    // One line for each file of a commit: its mode, the SHA-256 of what is in it, and its path. A submodule has its
+    // commit instead, or its own files if the package needs it. False if something is not there.
+    auto list_files(const fs::path &dir, const std::string &commit, const std::string &before, const Args &submodules,
+                    std::string &lines) -> bool
+    {
+      struct File
+      {
+        StringRef mode, id, path;
+      };
+
+      const std::string tree = output_of("git", git_in(dir, {"ls-tree", "-r", "-z", "--full-tree", commit}));
+      std::vector<File> files;
+      std::string ids;
+      for (StringRef rest = tree; !rest.empty();)
+      {
+        const auto [entry, more] = rest.split('\0');
+        rest = more;
+        const auto [about, path] = entry.split('\t');
+        const auto [mode, kind_and_id] = about.split(' ');
+        const auto [kind, id] = kind_and_id.split(' ');
+        files.push_back({mode, id, path});
+        if (kind == "blob")
+          ids += (id + "\n").str();
+      }
+      // All files at once, because one process for each of them takes minutes on Windows.
+      SmallString<128> in, out;
+      const auto git = av::find_program("git");
+      if (files.empty() || !git || sys::fs::createTemporaryFile("auxid", "txt", in) ||
+          sys::fs::createTemporaryFile("auxid", "bin", out))
+        return false;
+      Args args = git_in(dir, {"cat-file", "--batch"});
+      args.insert(args.begin(), *git);
+      const std::vector<StringRef> refs(args.begin(), args.end());
+      const bool ran = write(in.str().str(), ids) &&
+                       sys::ExecuteAndWait(*git, refs, std::nullopt, {in.str(), out.str(), std::nullopt}) == 0;
+      auto all = MemoryBuffer::getFile(out, false, false);
+      sys::fs::remove(in);
+      StringRef rest = ran && all ? (*all)->getBuffer() : StringRef();
+      bool good = ran && static_cast<bool>(all);
+      for (const File &f : files)
+      {
+        if (!good)
+          break;
+        const std::string path = before + f.path.str();
+        if (f.mode == "160000")
+        {
+          if (is_contained(submodules, path))
+            good = commit_of(dir / f.path.str()) == f.id &&
+                   list_files(dir / f.path.str(), f.id.str(), path + "/", {}, lines);
+          else
+            lines += (f.mode + " " + f.id + " " + path + "\n").str();
+          continue;
+        }
+        const auto [head, more] = rest.split('\n'); // <id> blob <size>
+        size_t size = 0;
+        good = head.starts_with(f.id) && !head.rsplit(' ').second.getAsInteger(10, size) && size < more.size();
+        if (!good)
+          break;
+        const auto hash = SHA256::hash(arrayRefFromStringRef(more.take_front(size)));
+        lines += (f.mode + " " + toHex(hash, true) + " " + path + "\n").str();
+        rest = more.drop_front(size + 1);
+      }
+      if (all)
+        all->reset(); // Windows does not remove a file that is in use.
+      sys::fs::remove(out);
+      return good;
+    }
+
+    // The SHA-256 of all files at a commit. git itself only has SHA-1. Empty if something is not there.
+    auto hash_of(const Package &p, const fs::path &dir, const std::string &commit) -> std::string
+    {
+      std::string lines;
+      if (!list_files(dir, commit, "", p.submodules, lines))
+        return "";
+      return toHex(SHA256::hash(arrayRefFromStringRef(lines)), true);
     }
 
     // Puts a text into a list of auxid.toml. The rest of the file stays as somebody wrote it.
@@ -204,14 +310,24 @@ namespace cli
       return std::nullopt;
     }
 
-    // Below auxid_setup_project(), because a package is built with the same settings as the project.
-    auto add_folder(StringRef text, const Package &package) -> std::optional<std::string>
+    // Below auxid_setup_project(), because a package is built with the same settings as the project, and below the
+    // packages that it needs, because it would bring its own copy of them otherwise.
+    auto add_folder(StringRef text, const Package &package, const Args &folders_before) -> std::optional<std::string>
     {
-      size_t at = 0;
+      size_t start = 0;
+      for (const std::string &folder : folders_before)
+      {
+        const size_t found = text.find("add_subdirectory(" + folder + ")");
+        if (found == StringRef::npos)
+          return std::nullopt;
+        start = std::max(start, found);
+      }
+      const StringRef wanted = folders_before.empty() ? "auxid_setup_project()" : "endif()";
+      size_t at = start;
       while (at < text.size())
       {
         const size_t end = std::min(text.find('\n', at), text.size() - 1) + 1;
-        if (text.slice(at, end).split('#').first.trim() == "auxid_setup_project()")
+        if (text.slice(at, end).split('#').first.trim() == wanted)
         {
           std::string parts;
           for (const std::string &part : package.parts)
@@ -360,14 +476,48 @@ namespace cli
       return fail(Twine("this needs a project that 'auxid new' made, with a 'name' and a 'type' in ") + PROJECT_FILE);
     if (StringRef(p->type).starts_with("legacy_") && !package->modules.empty())
       return fail(name + " is a C++ module, and this project does not use modules");
+
+    // What it needs comes first, at the versions that it was validated with.
+    Args folders_before;
+    for (const std::string &need : package->needs)
+    {
+      const auto needed = find_if(all, [&](const Package &x) { return x.name == need; });
+      if (needed == all.end())
+        return fail(name + " needs the package '" + need + "', which is not on the list");
+      Args add = {need + "@" + version->name};
+      if (agent)
+        add.push_back("--agent");
+      if (const int code = add_package(add); code != 0)
+        return code;
+      folders_before.push_back(folder_of(*needed));
+    }
+
     const fs::path dir = p->root / folder_of(*package);
     const std::string where = dir.string();
     const auto say = [&](Color color, const std::string &verb, const std::string &rest) {
       outs() << (agent ? verb : paint(color, verb)) << " " << rest << "\n";
     };
+    std::string problem;
     const auto choose = [&] {
-      return run("git", {"-c", "advice.detachedHead=false", "-C", where, "checkout", "--quiet", "--detach",
-                         version->commit}) == 0;
+      problem = "cannot get " + package->name + " " + version->name + " from " + package->url;
+      if (run("git", {"-c", "advice.detachedHead=false", "-C", where, "checkout", "--quiet", "--detach",
+                      version->commit}) != 0)
+        return false;
+      if (!package->submodules.empty())
+      {
+        Args update;
+        if (fs::exists(package->url))
+          update = {"-c", "protocol.file.allow=always"};
+        update.insert(update.end(), {"-C", where, "submodule", "--quiet", "update", "--init", "--"});
+        update.insert(update.end(), package->submodules.begin(), package->submodules.end());
+        if (run("git", update) != 0)
+          return false;
+      }
+      if (hash_of(*package, dir, version->commit) == version->hash)
+        return true;
+      problem = "what came from " + package->url + " is not " + package->name + " " + version->name +
+                " as it was validated: its SHA-256 differs. Do not use it, and please report this";
+      return false;
     };
 
     const std::string code = code_target(*p);
@@ -386,11 +536,15 @@ namespace cli
     // It is there: only the version changes.
     if (!has.empty() && has != version->commit)
     {
-      if (!output_of("git", {"-C", where, "status", "--porcelain", "--ignore-submodules=all"}).empty())
+      if (is_changed(dir))
         return fail(folder_of(*package) + " has changes of yours, so it stays as it is");
-      if (run("git", {"-C", where, "fetch", "--quiet", "origin"}) != 0 || !choose() ||
-          run("git", {"-C", p->root.string(), "add", folder_of(*package)}) != 0)
-        return fail("cannot get " + name + " " + version->name + " from " + package->url);
+      if (run("git", {"-C", where, "fetch", "--quiet", "origin"}) != 0 || !choose())
+      {
+        run("git", {"-c", "advice.detachedHead=false", "-C", where, "checkout", "--quiet", "--detach", has});
+        return fail(problem.empty() ? "cannot fetch from " + package->url : problem);
+      }
+      if (run("git", {"-C", p->root.string(), "add", folder_of(*package)}) != 0)
+        return fail("git cannot add " + folder_of(*package));
       say(Color::Yellow, "changed", folder_of(*package) + " to " + version->name);
     }
     if (!has.empty() && is_linked)
@@ -419,7 +573,11 @@ namespace cli
         changed.emplace_back(path, *now);
     };
     if (has.empty())
-      change("CMakeLists.txt", [&](StringRef t) { return add_folder(t, *package); }, "a line 'auxid_setup_project()'");
+      change(
+          "CMakeLists.txt", [&](StringRef t) { return add_folder(t, *package, folders_before); },
+          folders_before.empty() ? "a line 'auxid_setup_project()'"
+                                 : "add_subdirectory(" + join(folders_before, ") and add_subdirectory(") +
+                                       "), each inside if(NOT TARGET ...) and endif()");
     else if (!package->parts.empty())
       change(
           "CMakeLists.txt", [&](StringRef t) { return add_parts(t, *package); },
@@ -463,7 +621,8 @@ namespace cli
     if (run("git", clone) != 0 || !choose())
     {
       fs::remove_all(dir, failed);
-      return fail("cannot get " + name + " " + version->name + " from " + package->url + ". Nothing was changed");
+      return fail((problem.empty() ? "cannot get " + package->name + " from " + package->url : problem) +
+                  (package->needs.empty() ? ". Nothing was changed" : ". Only what it needs was added"));
     }
     Args add = {"-C", p->root.string()};
     add.insert(add.end(), local.begin(), local.end());
@@ -488,6 +647,10 @@ namespace cli
   {
     std::string why;
     std::vector<Package> all;
+    const std::string git_dir =
+        output_of("git", {"-C", p.root.string(), "rev-parse", "--path-format=absolute", "--git-dir"});
+    const std::string list = git_dir.empty() ? "" : git_dir + "/auxid-packages.txt";
+    std::string seen = list.empty() ? "" : read(list).value_or("");
     for (const std::string &b : p.believe)
     {
       StringRef name = StringRef(b).trim("./");
@@ -507,11 +670,35 @@ namespace cli
         return folder + " was not fetched. Run: git submodule update --init " + folder;
       const std::string help = "so its marks cannot be believed. 'auxid add package " + package->name +
                                "' takes the newest version that was. For your own version, take it out of 'believe'";
-      if (none_of(all, [&](const Package &x) { return x.folder == package->folder && knows(x, has); }))
+      const Version *known = nullptr;
+      for (const Package &x : all)
+        if (x.folder == package->folder)
+          for (const Version &v : x.versions)
+            if (v.commit == has)
+              known = &v;
+      if (known == nullptr)
         return folder + " is at a commit that these tools do not know as validated, " + help +
                ", or update these tools";
-      if (!output_of("git", {"-C", dir.string(), "status", "--porcelain", "--ignore-submodules=all"}).empty())
+      bool changed = is_changed(dir);
+      for (const std::string &sub : package->submodules)
+      {
+        const std::string now = commit_of(dir / sub);
+        if (now.empty())
+          return folder + "/" + sub + " was not fetched. Run: git submodule update --init --recursive " + folder;
+        changed =
+            changed || is_changed(dir / sub) || now != output_of("git", git_in(dir, {"rev-parse", "HEAD:" + sub}));
+      }
+      if (changed)
         return folder + " was changed after it was validated, " + help;
+      // The files of a commit do not change, so they are read once. The list is where no commit can bring one.
+      const std::string line = has + " " + known->hash + " " + folder + "\n";
+      if (StringRef(seen).contains(line))
+        continue;
+      if (hash_of(*package, dir, has) != known->hash)
+        return folder + " is not what was validated: its SHA-256 differs. Do not use it, and please report this";
+      seen += line;
+      if (!list.empty())
+        write(list, seen);
     }
     return "";
   }

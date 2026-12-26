@@ -9,3 +9,14 @@ Several packages can come from one repository. Then each has the same `folder`, 
 - `parts_variable`: the CMake variable that says which parts to build. `parts` has this one and those that it needs, in that order
 - `code`: the folder with the source of this part, for `auxid help`
 - `replaced_by`, in the file of an older package: the names to use now. It stays on the list for the projects that have it
+
+Two more keys are for a package that does not stand alone:
+
+- `needs`: other packages of this list. `auxid add package` adds them first, at the version with the same name, so each of them needs that version too
+- `submodules`: git submodules in it that a build needs. Its `libauxid`, and what `needs` brings, are not among them, because the project has those
+
+## Hashes
+
+`[sha256]` has the hash of the files of every commit in `[versions]`. `auxid add package`, `auxid build` and `auxid validate` compare it with what was downloaded, and stop if it differs. After adding a commit, run `python3 tools/hash_packages.py`, which downloads it and writes its hash. With `--check` it only compares.
+
+The hash is the SHA-256 of a list with one line for each file, in the order of `git ls-tree -r`: its mode, the SHA-256 of its content, and its path. The files of the `submodules` are in it too. Another submodule has its commit in place of the hash.

@@ -3,6 +3,7 @@
 
 usage: packages.py <auxid-validator>
 """
+import hashlib
 import os
 import pathlib
 import subprocess
@@ -62,6 +63,26 @@ namespace tiny
 }
 """
 
+def hash_of(d, commit, needed=(), before=""):
+    """What packages/README.md says, as the lines and their SHA-256."""
+    lines = b""
+    for entry in subprocess.run(["git", "-C", str(d), "ls-tree", "-r", "-z", commit], capture_output=True, check=True).stdout.split(b"\0")[:-1]:
+        about, path = entry.split(b"\t")
+        mode, kind, name = about.decode().split()
+        path = before.encode() + path
+        if kind == "commit" and path.decode() in needed:
+            lines += hash_of(needed[path.decode()], name, before=path.decode() + "/")[0]
+            continue
+        if kind == "blob":
+            name = hashlib.sha256(subprocess.run(["git", "-C", str(d), "cat-file", "blob", name], capture_output=True, check=True).stdout).hexdigest()
+        lines += f"{mode} {name} ".encode() + path + b"\n"
+    return lines, hashlib.sha256(lines).hexdigest()
+
+
+def hashes(d, *commits, needed=()):
+    return "\n[sha256]\n" + "".join(f'"{c}" = "{hash_of(d, c, needed)[1]}"\n' for c in dict.fromkeys(commits))
+
+
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     d = pathlib.Path(tmp).resolve()
     source = d / "tiny.git"
@@ -81,11 +102,12 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     offered = d / "offered"
     offered.mkdir()
 
-    def offer(*versions, extra=""):
+    def offer(*versions, extra="", wrong=False):
+        known = "".join(f'"{c}" = "{"0" * 64 if wrong or c not in commits else hash_of(source, c)[1]}"\n' for c in dict.fromkeys(c for _, c in versions))
         lines = "".join(f'"{name}" = "{commit}"\n' for name, commit in versions)
         (offered / "tiny.toml").write_text(
             f'[package]\nname = "tiny"\nabout = "Small numbers"\nurl = "{source.as_posix()}"\nlicense = "MIT"\n'
-            f'target = "TINY"\nmodules = ["tiny"]\nexclude = ["vendor/"]\n{extra}\n[versions]\n{lines}')
+            f'target = "TINY"\nmodules = ["tiny"]\nexclude = ["vendor/"]\n{extra}\n[versions]\n{lines}\n[sha256]\n{known}')
 
     offer(("0.2.0", commits[1]), ("0.1.0", commits[0]))
 
@@ -129,6 +151,15 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     expect("a commit that is gone", "Nothing was changed" in out and state() == before and not (p / "packages/tiny").exists(), out)
     offer(("0.2.0", commits[1]), ("0.1.0", commits[0]))
 
+    # What arrives is not what was validated.
+    offer(("0.2.0", commits[1]), ("0.1.0", commits[0]), wrong=True)
+    out = run(p, "add", "package", "tiny", code=2)
+    expect("another hash", "its SHA-256 differs" in out and state() == before and not (p / "packages/tiny").exists(), out)
+    text = (offered / "tiny.toml").read_text()
+    (offered / "tiny.toml").write_text(text.split("[sha256]")[0])
+    expect("no hash", "has a version without its sha256" in run(p, "packages", code=2))
+    offer(("0.2.0", commits[1]), ("0.1.0", commits[0]))
+
     out = run(p / "src", "add", "package", "tiny@0.1.0", "--agent")
     expect("added", "made packages/tiny, version 0.1.0, MIT\n" in out and "changed auxid.toml\n" in out and "import tiny;" in out, out)
     toml = (p / "auxid.toml").read_text()
@@ -155,8 +186,14 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     tiny = p / "packages/tiny/tiny.cpp"
     tiny.write_text(CODE + "\n")
     expect("changed", "was changed after it was validated" in run(p, "validate", code=2))
+    expect("changed, for a build", "was changed after it was validated" in run(p, "build", code=2))
     expect("changes are kept", "has changes of yours" in run(p, "add", "package", "tiny", code=2))
     tiny.write_text(CODE)
+    offer(("0.2.0", commits[1]), ("0.1.0", commits[0]), wrong=True)
+    out = run(p, "add", "package", "tiny", code=2)
+    expect("a newer one with another hash", "its SHA-256 differs" in out and git(p / "packages/tiny", "rev-parse", "HEAD") == commits[0], out)
+    expect("another hash later", "its SHA-256 differs" in run(p, "build", code=2) and "its SHA-256 differs" in run(p, "validate", code=2))
+    offer(("0.2.0", commits[1]), ("0.1.0", commits[0]))
     out = run(p, "add", "package", "tiny")
     expect("a newer one", "packages/tiny to 0.2.0" in out and commits[1] in git(p, "ls-files", "-s", "packages/tiny"), out)
     git(p / "packages/tiny", "checkout", "-q", commits[2])
@@ -190,10 +227,10 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     for part, parts in (("one", '"one"'), ("two", '"one", "two"')):
         (offered / f"pair-{part}.toml").write_text(
             f'[package]\nname = "pair-{part}"\nabout = "Part {part}"\n{head}target = "pair-{part}"\nfolder = "pair"\ncode = "{part}/"\n'
-            f'parts_variable = "PAIR_PARTS"\nparts = [{parts}]\nmodules = ["pair.{part}"]\n\n[versions]\n"2.0.0" = "{new_pair}"\n')
+            f'parts_variable = "PAIR_PARTS"\nparts = [{parts}]\nmodules = ["pair.{part}"]\n\n[versions]\n"2.0.0" = "{new_pair}"\n{hashes(pair, new_pair)}')
     (offered / "pair.toml").write_text(
         f'[package]\nname = "pair"\nabout = "Both"\n{head}target = "pair"\nmodules = ["pair"]\n'
-        f'replaced_by = ["pair-one", "pair-two"]\n\n[versions]\n"1.0.0" = "{old_pair}"\n')
+        f'replaced_by = ["pair-one", "pair-two"]\n\n[versions]\n"1.0.0" = "{old_pair}"\n{hashes(pair, old_pair)}')
     run(d, "new", "executable", "Both", "--yes", f"--auxid={ROOT / 'libauxid'}#{commit}")
     q = d / "Both"
     out = run(q, "packages", "part")
@@ -228,6 +265,54 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     expect("parts work", "tests: PASSED" in out, out)
     out = run(q, "validate")
     expect("parts are believed", "0 errors" in out, out)
+
+    # A package that needs another one, and has other people's code as a submodule.
+    other = d / "other.git"
+    git(d, "init", "-q", other)
+    (other / "other.h").write_text("#define OTHER 5\n")
+    git(other, "add", "-A")
+    git(other, "commit", "-qm", "other")
+    big = d / "big.git"
+    (big / "src").mkdir(parents=True)
+    git(d, "init", "-q", big)
+    for name, url in (("vendor/other", other), ("unused", other)):
+        git(big, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", url.as_posix(), name)
+    (big / "CMakeLists.txt").write_text(
+        "if(NOT TARGET TINY)\n    message(FATAL_ERROR \"tiny has to be first\")\nendif()\nadd_library(big STATIC)\n"
+        "target_sources(big PUBLIC FILE_SET CXX_MODULES FILES src/big.cppm)\n"
+        "target_include_directories(big SYSTEM PRIVATE vendor/other)\ntarget_link_libraries(big PUBLIC libauxid TINY)\n")
+    (big / "src/big.cppm").write_text(
+        "module;\n#include <other.h>\nexport module big;\n\nimport auxid;\nimport tiny;\n\nexport namespace big\n{\n"
+        "  // Fifteen.\n  auto get() -> au::i64 { return tiny::thrice(OTHER); }\n}\n")
+    git(big, "add", "-A")
+    git(big, "commit", "-qm", "big")
+    new_big = git(big, "rev-parse", "HEAD")
+    (offered / "big.toml").write_text(
+        f'[package]\nname = "big"\nabout = "Needs tiny"\nurl = "{big.as_posix()}"\nlicense = "MIT"\ntarget = "big"\n'
+        f'needs = ["tiny"]\nsubmodules = ["vendor/other"]\nmodules = ["big"]\nexclude = ["vendor/"]\n\n[versions]\n'
+        f'"0.2.0" = "{new_big}"\n{hashes(big, new_big, needed={"vendor/other": other})}')
+    run(d, "new", "executable", "Needs", "--yes", f"--auxid={ROOT / 'libauxid'}#{commit}")
+    n = d / "Needs"
+    out = run(n, "add", "package", "big")
+    expect("what it needs", "made packages/tiny, version 0.2.0" in out and "made packages/big, version 0.2.0" in out, out)
+    cmake = (n / "CMakeLists.txt").read_text()
+    expect("what it needs is first", 0 < cmake.find("add_subdirectory(packages/tiny)") < cmake.find("add_subdirectory(packages/big)"), cmake)
+    expect("only the submodules that it needs", (n / "packages/big/vendor/other/other.h").exists() and not list((n / "packages/big/unused").glob("*")))
+    expect("both are there", run(n, "add", "package", "big").count("is there already") == 2)
+    code = n / "src/cpp/Needs.cpp"
+    text = code.read_text()
+    code.write_text(text.replace("module Needs;\n", "module Needs;\n\nimport big;\n").replace(
+        "static_cast<i64>(value) * 2", "static_cast<i64>(value) * 2 + big::get() - 15"))
+    out = run(n, "test", "--agent")
+    expect("it works", "tests: PASSED" in out, out)
+    out = run(n, "validate")
+    expect("it is believed", "0 errors" in out, out)
+    header = n / "packages/big/vendor/other/other.h"
+    header.write_text("#define OTHER 6\n")
+    expect("a changed submodule", "packages/big was changed" in run(n, "build", code=2))
+    git(n / "packages/big/vendor/other", "commit", "-qam", "six")
+    expect("another commit of a submodule", "packages/big was changed" in run(n, "build", code=2))
+
 
     run(d, "new", "legacy_static_lib", "Old", "--yes", f"--auxid={ROOT / 'libauxid'}#{commit}")
     expect("no modules", "does not use modules" in run(d / "Old", "add", "package", "tiny", code=2))
