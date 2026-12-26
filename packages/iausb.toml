@@ -9,6 +9,7 @@ exclude = []
 
 [versions]
 "0.15.6" = "33acaabb71ca7d5a14ab6edfbac3de065bcd258f"
+"0.15.7" = "33acaabb71ca7d5a14ab6edfbac3de065bcd258f"
 "0.15.5" = "33acaabb71ca7d5a14ab6edfbac3de065bcd258f"
 "0.15.4" = "33acaabb71ca7d5a14ab6edfbac3de065bcd258f"
 "0.14.2" = "bb30aa3ab791826c9c90fc079450b9a1076481ba"
