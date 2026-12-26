@@ -219,6 +219,8 @@ auxid add package <name>
 - It is added to `CMakeLists.txt`, linked with the code of the project, and compiled with the same settings, such as the checks of indexes
 - `auxid help <name>` lists what it has, and `auxid help <name>::<function>` says more about one
 - With `believe` in `auxid.toml`, its marks count as checked. `auxid validate` refuses that if the package was changed, or is at a commit that is not on the list. Then nothing is checked, and the exit code is 2
+- What was downloaded has to be exactly what was validated. The list has the SHA-256 of all files of each version, and `auxid add package`, `auxid build` and `auxid validate` stop if it differs, or if a file was changed. This also covers other people's code that a package keeps as a submodule. What the CMake of a package downloads is pinned to a commit or a SHA-256
+- A package that needs others brings them: `auxid add package iavis` adds `iamath` and `iaghi` first
 - Some packages are parts of one repository, such as `ianet-http` and `ianet-web`. They share a folder in `packages/` and always have the same version. Only the parts that you add, and those that they need, are compiled
 - Run it again for the newest version, or with `<name>@<version>` for another one. The list comes with these tools, so update them first
 
