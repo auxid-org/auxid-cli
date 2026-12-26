@@ -1676,6 +1676,7 @@ auto words_or_error(std::string_view text) -> int
 **Warning in Strict.** A function that calls itself, also by way of others, uses up the stack if the input is long. **Reported when** nothing shows a limit. As a limit counts
 
 - a parameter or member that each call counts up or down, and that is compared with a constant from 3 to 10,000. The comparison has to be on the way of the recursion, and end it: it leaves the function, gives the result, or is around the call. Another function that compares the same member does not count. For a larger constant, the text says that the limit is too high. 10,000 is for a stack of 8 MB. With `--stack=24K`, or `stack = "24K"` under `[validate]` in `auxid.toml`, the most is one call for each 800 bytes. That is a guess, because the validator does not know how much the compiler takes
+- the same with a member or parameter instead of the constant, if the names of both have `depth`, `deep`, `nest` or `recurs` in them, as in `if (deep >= m_deepest) return fail(...)`, and the function does not change the limit. The validator cannot see how large it is, so try the largest one. With `--stack`, only a constant counts
 - an argument that is a fraction of the problem, such as `n / 2` or half of a span.
 
 Also reported is a class that owns exactly one more of its own type, such as a list node with a `unique_ptr` to the next one. Destroying a long list is a recursion too. A destructor of your own that takes the list apart is accepted. A class with two or more such members is a tree, and is not reported.
@@ -1818,7 +1819,7 @@ auto count(std::span<const int> all, int x) -> int // warned: missing-goal
 }
 ```
 
-**Fix:** say what the result should be, with a condition or an example from the task, and not from the code.
+**Fix:** say what the result should be, with a condition or an example from the task, and not from the code. If the project has other tests for that, `--goals=off` or `goals = "off"` under `[validate]` in `auxid.toml` turns this warning off for the whole project.
 
 ### weak-goal
 

@@ -1073,8 +1073,6 @@ own/caught_maps2.cpp:177 conflicting-borrow
 own/caught_maps2.cpp:188 mutable-from-shared
 own/caught_maps2.cpp:195 unknown-library
 own/caught_maps2.cpp:196 unknown-library
-own/caught_maps2.cpp:197 maybe-empty
-own/caught_maps2.cpp:197 unknown-library
 own/caught_maps2.cpp:204 unknown-library
 own/caught_maps2.cpp:212 invalidated-borrow
 own/caught_maps2.cpp:225 invalidated-borrow

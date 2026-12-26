@@ -2334,6 +2334,8 @@ namespace av
     const auto &sm = unit.ctx.getSourceManager();
     for (const auto &[f, specs] : finder.without_goal)
     {
+      if (!unit.options.goals)
+        break;
       if (finder.is_mentioned(f))
         continue;
       const auto can_be_tried = [&](auto trial) -> bool {

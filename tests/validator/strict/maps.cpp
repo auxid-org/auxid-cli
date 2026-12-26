@@ -112,3 +112,38 @@ auto hidden_view() -> std::size_t
   names.try_emplace(1, name); // expect: unknown-library
   return names.size();
 }
+
+// Behind something like a lock, the map has no name. That is said once for each place, and not again for what follows.
+struct Holder
+{
+  Ages ages;
+};
+
+class Locked
+{
+public:
+  auto operator->() const -> const Holder *
+  {
+    return &m_holder;
+  }
+
+private:
+  Holder m_holder;
+};
+
+auto behind(const Locked &locked) -> int
+{
+  const auto it = locked->ages.find("a"); // expect: unknown-library
+  if (it == locked->ages.end())           // expect: unknown-library
+    return 0;
+  return it->second;
+}
+
+auto behind_with_name(const Locked &locked) -> int
+{
+  const auto &ages = locked->ages;
+  const auto it = ages.find("a");
+  if (it == ages.end())
+    return 0;
+  return it->second;
+}

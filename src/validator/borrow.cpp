@@ -46,6 +46,28 @@ namespace av
 {
   namespace
   {
+    constexpr const char *UNNAMED_CONTAINER = "only iterators of a container that has a name";
+
+    // An iterator of a container without a name leads to more errors wherever it is used. They say nothing new, and
+    // some of them give advice that does not help. `from` is where the errors of the function begin.
+    auto leave_out_follow_ups(std::vector<Diagnostic> &all, size_t from) -> void
+    {
+      const auto begin = all.begin() + static_cast<std::ptrdiff_t>(from);
+      const auto first = std::find_if(begin, all.end(), [](const Diagnostic &d) {
+        return d.error && StringRef(d.text).starts_with(UNNAMED_CONTAINER);
+      });
+      if (first == all.end())
+        return;
+      all.erase(std::remove_if(first + 1, all.end(),
+                               [](const Diagnostic &d) {
+                                 const StringRef text = d.text;
+                                 return text == "it is not clear that both iterators belong to one container" ||
+                                        text == "it is not clear which container this iterator belongs to" ||
+                                        (d.rule == "maybe-empty" && text.contains("' may be at the end,"));
+                               }),
+                all.end());
+    }
+
     // Loans are 0 and up. Regions are negative.
     using Ids = std::set<int>;
     using Slots = std::map<std::string, Ids>;
@@ -8232,9 +8254,10 @@ namespace av
       if (r.place && r.glvalue && !r.part && !r.read_only && !r.must_be_static)
         return r;
       if (m_state.reachable)
-        refuse_iterator(e, "only iterators of a container that has a name can be checked. Give it one first, as in "
-                           "auto &items = ..., or use a function that takes the whole container, such as "
-                           "std::ranges::any_of, or sort_unique of Auxid");
+        refuse_iterator(e, std::string(UNNAMED_CONTAINER) +
+                               " can be checked. Give it one first, as in "
+                               "auto &items = locked->items. Or use a function that takes the whole container, such as "
+                               "std::ranges::any_of, or sort_unique of Auxid");
       return std::nullopt;
     }
 
@@ -9999,7 +10022,9 @@ namespace av
     {
       unit.found.clear();
       unit.function = f->getQualifiedNameAsString();
+      const size_t reported = unit.results.diagnostics.size();
       Checker(unit, f, lambdas).run();
+      leave_out_follow_ups(unit.results.diagnostics, reported);
       unit.need_endless_loops(f);
       unit.need_stack_probes(f);
       const std::string name = unit.position(f->getLocation()) + " " + f->getQualifiedNameAsString();

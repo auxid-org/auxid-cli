@@ -252,6 +252,7 @@ cmake = ["-DMY_OPTION=ON"]
 | `project.name`, `type`, `description`, `author`, `license` | Written by `auxid new`, and used by `auxid add`. The license is an [SPDX](https://spdx.org/licenses/) name, or `proprietary` |
 | `validate.profile`, `validate.compliance` | As the options of the validator |
 | `validate.stack` | How much stack a thread has, such as `"24K"` in a kernel. The warning [`recursion`](checks.md#recursion) needs it, and takes 8 MB otherwise |
+| `validate.goals` | `"off"` leaves out the warning [`missing-goal`](checks.md#missing-goal). It is for projects whose own tests say what is right, such as a comparison with another program. The conditions that are written are still tried |
 | `validate.paths` | Only check these files and folders |
 | `libraries.exclude` | Other people's libraries. They are treated like system headers: not checked, and Strict code needs a wrapper with trusted code to call them. Strict can hold their classes that are nothing but numbers, such as a vector of three floats |
 | `libraries.believe` | Libraries that are checked in a project of their own, such as Auxid. Strict code may call them, and their lifetimes are taken as they are written |

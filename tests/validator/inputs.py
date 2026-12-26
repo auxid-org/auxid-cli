@@ -47,6 +47,10 @@ expect("goals.cpp: the marked lines, and no other", found.keys() == {(n, rule) f
 for line, rule, text in goals:
     got = found.get((line, rule), {"text": "", "severity": ""})
     expect(f"goals.cpp:{line}", text in got["text"] and got["severity"] == ("error" if rule == "[runtime]" else "warning"), f"no '{text}' in: {got}")
+code, out = check(HERE / "goals.cpp", "--inputs=200", "--goals=off")
+expect("--goals=off", "missing-goal" not in out and "weak-goal" in out and "11 examples" in out, out[-600:])
+code, out = check(HERE / "goals.cpp", "--inputs=200", "--goals=no")
+expect("--goals=no", code == 2 and "--goals is on or off" in out, out)
 code, out = check(HERE / "goals.cpp", "--inputs=200")
 expect("counts the examples", "11 examples" in out, out[-600:])
 code, out = check(HERE / "goals.cpp")

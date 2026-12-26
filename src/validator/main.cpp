@@ -111,6 +111,11 @@ static llvm::cl::opt<unsigned> g_inputs(
         "Try each function that has AU_REQUIRES, AU_ENSURES, AU_EXAMPLE or an AU_INVARIANT to keep with this "
         "many generated inputs, without running it. The default is 200 with --sanitize, and otherwise 0"),
     llvm::cl::cat(g_category));
+static llvm::cl::opt<std::string> g_goals(
+    "goals",
+    llvm::cl::desc("off: do not warn about functions that do not say what they should do. For projects whose tests "
+                   "say it (default: on)"),
+    llvm::cl::init("on"), llvm::cl::cat(g_category));
 static llvm::cl::opt<bool> g_hints("hints",
                                    llvm::cl::desc("Also let Clang look for likely bugs, in files of every profile. "
                                                   "They are warnings, and need no lifetimes in the code"),
@@ -1113,6 +1118,12 @@ auto main(int argc, const char **argv) -> int
     else if (!llvm::StringRef(kinds).contains("thread"))
       g_sanitize = (kinds.empty() ? "address,undefined" : kinds) + ",thread";
   }
+  if (g_goals != "on" && g_goals != "off")
+  {
+    llvm::errs() << "auxid-validator: --goals is on or off\n";
+    return 2;
+  }
+  options.goals = g_goals == "on";
   options.find_failures = g_failures != 0;
   options.find_promises = g_sanitize != "off";
   options.inputs = g_inputs.getNumOccurrences() != 0 ? g_inputs.getValue() : options.find_promises ? 200 : 0;

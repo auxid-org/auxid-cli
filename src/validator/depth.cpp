@@ -59,8 +59,16 @@ namespace av
       const IfStmt *at = nullptr;
     };
 
+    // A comparison with a member or parameter, where the names say that it is about how deep this is.
+    struct NamedLimit
+    {
+      const ValueDecl *compared = nullptr;
+      const ValueDecl *limit = nullptr;
+    };
+
     struct Function
     {
+      std::vector<NamedLimit> named;
       std::vector<Call> calls;
       std::vector<Choice> choices;
       std::set<const ValueDecl *> compared;         // Parameters and members that are compared with a limit,
@@ -234,8 +242,25 @@ namespace av
         m_function.counted.insert(d);
     }
 
+    auto says_depth(const ValueDecl *d) -> bool
+    {
+      const std::string name = d->getIdentifier() ? d->getName().lower() : "";
+      return llvm::any_of(std::initializer_list<const char *>{"depth", "deep", "nest", "recurs"},
+                          [&](const char *word) { return name.find(word) != std::string::npos; });
+    }
+
     auto Reader::compare(const Expr *e, const Expr *with) -> void
     {
+      // Such as `if (deep >= m_deepest)`. The value is not known, but nobody calls the length of the input that. For a
+      // stack of a given size, the value matters too much.
+      bool added = false;
+      bool limit_changed = false;
+      const ValueDecl *counter = origin(e, added);
+      const ValueDecl *most = origin(with, limit_changed);
+      if (counter && most && counter != most && !limit_changed && !m_choice && g_stack_size == USUAL_STACK &&
+          says_depth(counter) && says_depth(most))
+        m_function.named.push_back({counter, most});
+
       Expr::EvalResult limit;
       if (with->isValueDependent() || !with->getType()->isIntegralOrEnumerationType() ||
           !with->EvaluateAsInt(limit, m_unit.ctx))
@@ -369,6 +394,20 @@ namespace av
         if (llvm::any_of(inside.calls, [&](const Call &call) { return call.to == owner || reaches(call.to, owner); }))
           f.compared.insert(c.compared);
       }
+
+    // A limit that the function changes itself, or passes on changed, is none.
+    const auto changes = [](const Function &f, const ValueDecl *limit) {
+      return f.counted.count(limit) != 0 || llvm::any_of(f.calls, [&](const Call &c) {
+               return llvm::any_of(c.args, [&](const Expr *arg) {
+                 bool changed = false;
+                 return origin(arg, changed) == limit && changed;
+               });
+             });
+    };
+    for (auto &[owner, f] : all)
+      for (const NamedLimit &n : f.named)
+        if (!changes(f, n.limit))
+          f.compared.insert(n.compared);
 
     // What is compared with a limit further on counts here too.
     std::map<const ValueDecl *, std::set<const FunctionDecl *>> limited; // And where.

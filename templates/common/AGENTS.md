@@ -260,7 +260,7 @@ private:
 
 What is not obvious from the code above:
 
-- `read_line()`, `read_all()` and `read_file(path)` take up to 1 GiB. More is an error, or give a limit as the last argument. The text can have any bytes.
+- `read_line()`, `read_all()` and `read_file(path)` take up to 1 GiB. More is an error, or give a limit as the last argument. The text can have any bytes. On Windows, call `io::use_bytes()` first if they are not text.
 - `io::print` collects the output, so printing many short lines is fast. `io::flush` writes it out, and says if that failed.
 - `split(", ")` splits at the whole text and keeps empty parts, as in Python and Rust. `split_at_any_of(",;")` splits at each of these characters. `split_whitespace()` splits at spaces, tabs and line breaks, and gives no empty part. To split only once, use `find`, which gives `StringView::npos` if there is nothing, and `substr(pos, count)`, which is empty if `pos` is at the end.
 - `read_line()` and `lines()` also take away a `\r` right before the line break. If that has to be an error, use `read_all()` and `split("\n")`.
@@ -291,7 +291,7 @@ It is about borrows and raw pointers, and not about how a program is built. Writ
 - For one of several types, use a `std::variant` and `match(shape, [](const Circle &c) -> f64 {...}, [](const Square &s) -> f64 {...})`, not `std::visit`. It needs exactly one case for each type, and all return the same type.
 - To change two elements of one container together: `with_two_elements(items, i, j, [&](Item &a, Item &b) -> void {...})`. It ends the program if `i == j`, so check that first. `with_split_at(items, count, ...)` gives the first `count` and the rest.
 - A number that `const` functions change too, such as a count, is a `Cell<u64>` with `get()` and `set(x)`, not `mutable`. For more than one thread it is an `Atomic<u64>`.
-- Where running out of memory must not end the program, use `try_reserve`, `try_push_back`, `try_append` and `try_insert`. They return an error.
+- Where running out of memory must not end the program, use `try_reserve`, `try_push_back`, `try_append` and `try_insert`. They return an error. For a `Vec` they are functions, as in `try_push_back(items, item)`, and members of the other containers.
 - If a class or a result keeps a reference or a view, say what it comes from: `AU_LIFETIME(a)` on the class, `AU_IN(a)` on the member, parameter or result.
 - `import auxid;` brings no macros. A file that uses `AU_LIFETIME`, `AU_IN`, `AU_REQUIRES` or `AU_TRY` needs `#include <auxid/macros.hpp>` before its imports, and one that uses `std::` needs its header there too, such as `<algorithm>` or `<memory>`. In a module, that goes between `module;` and the line that names the module:
 

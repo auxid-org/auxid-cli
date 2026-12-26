@@ -150,7 +150,8 @@ namespace cli
                                                         {"build.directory", &p.build},
                                                         {"validate.profile", &p.profile},
                                                         {"validate.compliance", &p.compliance},
-                                                        {"validate.stack", &p.stack}};
+                                                        {"validate.stack", &p.stack},
+                                                        {"validate.goals", &p.goals}};
     const std::map<std::string, Args *> lists = {{"build.cmake", &p.cmake},
                                                  {"validate.paths", &p.paths},
                                                  {"libraries.believe", &p.believe},

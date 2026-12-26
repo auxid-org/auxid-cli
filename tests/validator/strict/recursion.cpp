@@ -419,3 +419,57 @@ struct Folder
   std::unique_ptr<Folder> link;
   std::vector<Folder> folders;
 };
+
+// A limit that is not a constant, but has a name that says what it is.
+class Walker
+{
+public:
+  explicit Walker(unsigned deepest) : m_deepest(deepest)
+  {
+  }
+
+  auto sum(const Node &n, unsigned deep) const -> int
+  {
+    if (deep >= m_deepest)
+      return 0;
+    return n.left ? sum(*n.left, deep + 1) : n.value;
+  }
+
+  // The length of the input is no limit.
+  auto spaces(std::string_view text, unsigned at) const -> unsigned
+  {
+    if (at >= m_length)
+      return 0;
+    return text.empty() ? at : spaces(text, at + 1); // expect: recursion
+  }
+
+  // Only compared, and not counted.
+  auto same(const Node &n, unsigned deep) const -> int
+  {
+    if (deep >= m_deepest)
+      return 0;
+    return n.left ? same(*n.left, deep) : n.value; // expect: recursion
+  }
+
+  // The limit runs away.
+  auto away(const Node &n, unsigned deep) -> int
+  {
+    if (deep >= m_deepest)
+      return 0;
+    ++m_deepest;
+    return n.left ? away(*n.left, deep + 1) : n.value; // expect: recursion
+  }
+
+  // It goes on either way.
+  auto either(const Node &n, unsigned deep) const -> int
+  {
+    int more = 0;
+    if (deep >= m_deepest)
+      more = 1;
+    return n.left ? either(*n.left, deep + 1) : more; // expect: recursion
+  }
+
+private:
+  unsigned m_deepest;
+  unsigned m_length = 5;
+};

@@ -279,6 +279,7 @@ namespace av
     bool find_promises = false;
     bool find_failures = false;
     unsigned inputs = 0;              // How many to generate for each function with conditions.
+    bool goals = true;                // Whether to warn about functions without any.
     std::vector<std::string> exclude; // Other libraries, treated like system headers.
     std::vector<std::string> believe; // Libraries that are checked in a project of their own.
   };
