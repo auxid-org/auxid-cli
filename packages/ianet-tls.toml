@@ -12,4 +12,5 @@ modules = ["ianet.tls"]
 exclude = []
 
 [versions]
+"0.15.6" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
 "0.15.5" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
