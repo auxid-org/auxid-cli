@@ -30,7 +30,8 @@ auxid-migrate check -p=build
 - **Code can move**, within a file or to another name, because the baseline has no line numbers. If the same problem is in a file several times and one is added, `check` lists all of them and says how many are new.
 - **What is fixed stays fixed** once you run `baseline` again. It refuses to add new problems, unless you pass `--accept-new`.
 - **Writing a lifetime can show problems** that were there before, because the function can now be looked into. They do not count as new.
-- **Use the same platform and the same version of the validator** for `baseline` and `check`. Another standard library or a newer validator finds other things.
+- **Only C++ is read.** The last line says how many compiled files were read, and how many C files were left out. A name that is in nothing that was read is an error, so a wrong name cannot pass.
+- **Use the same platform and the same version of the validator** for `baseline` and `check`. Another standard library or a newer validator finds other things. The baseline has the version in it, and `check` says if it is another one.
 - **Every file is read by itself**, so files are not compared with each other. `auxid-validator check` with all files does that.
 
 On [Auxid](https://github.com/auxid-org/libauxid), all 1579 functions of the library pass, without the vendored code. That leaves out functions that are trusted as a whole, and 35 reports about classes and other declarations, such as unions and raw pointers in fields, which are not in that number. It also counts what `AU_UNSAFE` marks as trusted, so it shows how much of the language is covered, not how much of Auxid is proven safe. The number is for a build with the library's own checks turned on.

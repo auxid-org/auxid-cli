@@ -65,6 +65,7 @@ static cl::opt<unsigned> g_jobs("j", cl::desc("How many files to read at once (d
 static cl::opt<std::string> g_validator("validator",
                                         cl::desc("The validator to use (default: the one next to this program)"),
                                         cl::cat(g_category));
+static bool g_from_baseline = false; // Whether g_paths is what the baseline says.
 
 namespace
 {
@@ -118,6 +119,7 @@ namespace
     std::map<std::string, std::string> unreadable; // And why.
     std::map<std::string, std::string> settings;   // What the build has to change, by rule.
     unsigned read = 0;
+    unsigned in_c = 0; // C files, which are left out.
     std::vector<migrate::Offered> offers;
   };
 
@@ -322,7 +324,7 @@ namespace
   }
 
   // The C++ files of the project that are compiled.
-  auto find_sources(std::set<std::string> &sources) -> bool
+  auto find_sources(std::set<std::string> &sources, unsigned &in_c) -> bool
   {
     std::string why;
     const std::set<std::string> all = av::compiled_files(g_build, why);
@@ -331,7 +333,7 @@ namespace
       fail(why + ". The build directory is -p=<dir>");
       return false;
     }
-    unsigned in_c = 0;
+    in_c = 0;
     for (const std::string &file : all)
       if (is_ours(shorten(file)))
       {
@@ -345,9 +347,38 @@ namespace
       fail("no C++ file of " + g_build + " is below the current directory. Run this from the top of the project");
       return false;
     }
-    if (in_c != 0)
-      errs() << in_c << " C files are left out\n";
     return true;
+  }
+
+  auto counted(size_t n, const std::string &what) -> std::string
+  {
+    return std::to_string(n) + " " + what + (n == 1 ? "" : "s");
+  }
+
+  // What was asked for and is in nothing that was read. Without this, a wrong name would pass every check.
+  auto find_unread(const Project &project) -> std::string
+  {
+    for (const std::string &p : g_paths)
+    {
+      const std::string name = shorten(p);
+      const auto is_it = [&](const auto &entry) {
+        const StringRef file = entry.first;
+        return is_ours(file) && (file == name || file.starts_with(name + "/") || shorten(".") == name);
+      };
+      if (std::any_of(project.files.begin(), project.files.end(), is_it) ||
+          std::any_of(project.unreadable.begin(), project.unreadable.end(), is_it))
+        continue;
+      if (!fs::exists(p))
+      {
+        if (g_from_baseline) // Files may be deleted later.
+          continue;
+        return p + " does not exist";
+      }
+      if (StringRef(name).ends_with(".c"))
+        return p + " is a C file. Only C++ files are read";
+      return p + " was not read. It is not compiled in " + g_build + ", it is C, or it is excluded";
+    }
+    return "";
   }
 
   // `overlay` has other texts for some files, if it is not empty.
@@ -427,7 +458,7 @@ namespace
   auto read_project(Project &project, const std::string &validator) -> bool
   {
     std::set<std::string> sources;
-    if (!find_sources(sources) || !read_files(project, validator, sources, g_jobs, ""))
+    if (!find_sources(sources, project.in_c) || !read_files(project, validator, sources, g_jobs, ""))
       return false;
     if (project.read == 0)
     {
@@ -435,7 +466,19 @@ namespace
            project.unreadable.begin()->second);
       return false;
     }
+    if (const std::string unread = find_unread(project); !unread.empty())
+    {
+      fail(unread);
+      return false;
+    }
     return true;
+  }
+
+  // Such as "in 12 compiled files (3 C files left out)".
+  auto extent(const Project &project) -> std::string
+  {
+    return "in " + counted(project.read, "compiled file") +
+           (project.in_c != 0 ? " (" + counted(project.in_c, "C file") + " left out)" : "");
   }
 
   // ---- What to do first
@@ -592,11 +635,6 @@ namespace
   auto percent(size_t n, size_t of) -> size_t
   {
     return of == 0 ? 100 : 100 * n / of;
-  }
-
-  auto counted(size_t n, const std::string &what) -> std::string
-  {
-    return std::to_string(n) + " " + what + (n == 1 ? "" : "s");
   }
 
   auto print_unreadable(const Project &project, raw_ostream &out) -> void
@@ -920,6 +958,7 @@ namespace
     std::map<std::string, std::set<std::string>> unseen; // Functions that could not be looked into.
     std::set<std::string> settings;
     std::set<std::string> unreadable;
+    std::string written_by; // The version. Empty before 0.15.2.
   };
 
   auto baseline_of(const Project &project) -> Baseline
@@ -982,8 +1021,12 @@ namespace
     std::set<std::string> believe;
     strings(o->getArray("believe"), believe);
     if (g_paths.empty())
+    {
+      g_from_baseline = true;
       for (const std::string &p : paths)
         g_paths.push_back(p);
+    }
+    b.written_by = o->getString("auxid").value_or("").str();
     if (g_exclude.empty())
       for (const std::string &e : exclude)
         g_exclude.push_back(e);
@@ -1015,6 +1058,7 @@ namespace
     }
     // The keys are sorted, so that git shows what changed.
     out << formatv("{0:2}\n", json::Value(json::Object{{"version", 1},
+                                                       {"auxid", AUXID_VERSION},
                                                        {"paths", json::Array(g_paths)},
                                                        {"exclude", json::Array(g_exclude)},
                                                        {"believe", json::Array(g_believe)},
@@ -1120,7 +1164,10 @@ namespace
     outs() << (c.added != 0        ? av::paint(av::Color::Red, "FAILED")
                : c.unreadable != 0 ? av::paint(av::Color::Yellow, "INCOMPLETE")
                                    : av::paint(av::Color::Green, "PASSED"))
-           << ": " << counted(c.added, "new problem") << ", " << c.fixed << " fixed\n";
+           << ": " << counted(c.added, "new problem") << ", " << c.fixed << " fixed, " << extent(project) << "\n";
+    if (!old.written_by.empty() && old.written_by != AUXID_VERSION)
+      outs() << g_baseline << " is from auxid " << old.written_by << ", and this is " AUXID_VERSION
+             << ". Another version can find other things\n";
     if (c.uncovered != 0)
       outs() << counted(c.uncovered, "problem") << " can only be seen now, because lifetimes were written. They do not "
              << "count as new\n";
@@ -1150,7 +1197,7 @@ namespace
       for (const auto &[key, count] : counts)
         n += count;
     outs() << "wrote " << g_baseline << " with " << counted(n, "problem") << " in "
-           << counted(now.problems.size(), "file") << "\n";
+           << counted(now.problems.size(), "file") << ". Looked " << extent(project) << "\n";
     print_unreadable(project, outs());
     return 0;
   }
@@ -1160,7 +1207,8 @@ namespace
   auto fix(const std::string &validator) -> int
   {
     std::set<std::string> sources;
-    if (!find_sources(sources))
+    unsigned in_c = 0;
+    if (!find_sources(sources, in_c))
       return 2;
     migrate::Fix f{g_build,
                    {sources.begin(), sources.end()},
@@ -1228,6 +1276,11 @@ auto main(int argc, const char **argv) -> int
 {
   const InitLLVM init(argc, argv);
   const std::string command = argc > 1 ? argv[1] : "";
+  if (command == "--version")
+  {
+    outs() << "auxid-migrate " AUXID_VERSION "\n";
+    return 0;
+  }
   if (command != "report" && command != "baseline" && command != "check" && command != "fix" && command != "remove")
   {
     errs() << USAGE;
@@ -1267,7 +1320,11 @@ auto main(int argc, const char **argv) -> int
   if (!read_project(project, validator))
     return 2;
   if (command == "report")
+  {
+    if (project.in_c != 0)
+      errs() << counted(project.in_c, "C file") << " left out\n";
     return report(project);
+  }
   if (command == "baseline")
     return baseline(project, compared ? &old : nullptr);
   return check(project, old);

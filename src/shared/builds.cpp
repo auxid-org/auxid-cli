@@ -115,8 +115,8 @@ namespace av
       return files;
     for (const json::Value &v : ask_ninja(build))
       if (const json::Object *o = v.getAsObject())
-        if (const std::string file = full_name(*o);
-            is_cpp(file) && !compiling_part(o->getString("command").value_or("")).empty())
+        if (const std::string file = full_name(*o); (is_cpp(file) || StringRef(file).ends_with(".c")) &&
+                                                    !compiling_part(o->getString("command").value_or("")).empty())
           files.insert(file);
     return files;
   }

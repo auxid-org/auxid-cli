@@ -6,6 +6,7 @@ usage: migrate.py <auxid-validator>
 import json
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -132,7 +133,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     first = file.read_text()
     expect("write it", code == 0 and str(d) not in first, out + first)
     code, out = run("check")
-    expect("nothing new", code == 0 and out == "PASSED: 0 new problems, 0 fixed\n", out)
+    expect("nothing new", code == 0 and out == "PASSED: 0 new problems, 0 fixed, in 3 compiled files\n", out)
 
     def changed(name, files, code, *wanted, unwanted=()):
         write(files)
@@ -183,6 +184,42 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     write(START)
     code, out = run("baseline", "--accept-new", "src/base.cc", "src/base.h")
     changed("the baseline knows what it is about", {"src/text.cc": TEXT_CC + "int bad(int *p) { return *p; }\n"}, 0, "PASSED")
+
+    # A check that read nothing of what it was asked for must not pass.
+    write(START)
+    (d / "src/old.c").write_text("int old(int *p) { return *p; }\n")
+    for command in ("baseline", "check", "report"):
+        for name, why in (("src/bsae.cc", "does not exist"), ("src/old.c", "is a C file"), ("vendor", "was not read")):
+            code, out = run(command, "--accept-new", "src/base.cc", name)
+            expect(f"{command} of {name}", code == 2 and why in out and "PASSED" not in out and "wrote" not in out, out)
+    code, out = run("baseline", "--accept-new", "src/base.cc", "src/base.h", "src/text.cc")
+    (d / "src/text.cc").unlink()
+    (d / "src/main.cc").write_text("int main() {}\n")
+    commands = json.loads((d / "build/compile_commands.json").read_text())
+    (d / "build/compile_commands.json").write_text(json.dumps([c for c in commands if c["file"] != str(d / "src/text.cc")]))
+    code, out = run("check")
+    expect("a file of the baseline may be deleted", code == 0 and "PASSED" in out, out)
+    write(START)
+    run("baseline", "--accept-new")
+    text = json.loads(file.read_text())
+    text["auxid"] = "0.1.0"
+    file.write_text(json.dumps(text))
+    code, out = run("check")
+    expect("a baseline of another version", code == 0 and "is from auxid 0.1.0" in out, out)
+    run("baseline")
+
+    # The same with a build that only has the files of Ninja, and with C in it.
+    if shutil.which("ninja"):
+        (d / "build/compile_commands.json").unlink()
+        flags = " ".join(["-std=c++20", "-fno-exceptions", "-fno-rtti", "-I../src", "-isystem ../vendor", *HARDENED, *SDK])
+        (d / "build/build.ninja").write_text(
+            f"rule cxx\n  command = clang++ {flags} -c $in -o $out\nrule cc\n  command = clang -c $in -o $out\n"
+            "build base.o: cxx ../src/base.cc\nbuild old.o: cc ../src/old.c\n")
+        file.unlink()
+        code, out = run("baseline")
+        expect("C files are named", code == 0 and "in 1 compiled file (1 C file left out)" in out, out)
+        code, out = run("check", "src/old.c")
+        expect("only a C file", code == 2 and "is a C file" in out, out)
 
 print(f"{len(failures)} problems")
 print("\n".join(failures))
