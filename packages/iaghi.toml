@@ -1,6 +1,6 @@
 [package]
 name = "iaghi"
-about = "Graphics and compute on the GPU, over Vulkan, or over WebGPU in the browser. Vulkan needs a GPU with Vulkan 1.3"
+about = "Graphics and compute on the GPU, over Vulkan, or over WebGPU in the browser. Vulkan needs a GPU with Vulkan 1.3. Not run on macOS yet"
 url = "https://github.com/auxid-org/iaghi.git"
 license = "Apache-2.0"
 target = "IAGHI"
@@ -8,7 +8,7 @@ modules = ["iaghi", "iaghi.types", "iaghi.utils"]
 exclude = []
 
 [versions]
-"0.15.8" = "3940aee7e0eba20e13ce6ce82525e65cd5db5438"
+"0.15.8" = "fc55d9bb6eb12b453d78eaa4a1365a3e62163f8b"
 
 [sha256]
-"3940aee7e0eba20e13ce6ce82525e65cd5db5438" = "3199eecd1d1af52b3af894c19fb67d274e8df84784cb0de92942012a97d0df32"
+"fc55d9bb6eb12b453d78eaa4a1365a3e62163f8b" = "029e1aaf97de6ceb51870d5717de531debd79406c8948bcec2943d52a3aef202"

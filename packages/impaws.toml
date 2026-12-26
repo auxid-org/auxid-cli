@@ -10,7 +10,7 @@ modules = ["impaws"]
 exclude = ["vendor/"]
 
 [versions]
-"0.15.8" = "78450e1a0c2adf5fe9047cbf2b24c282aa2b2abf"
+"0.15.8" = "5896043ac3f37ed31229cb32b110bf9aacd58aca"
 
 [sha256]
-"78450e1a0c2adf5fe9047cbf2b24c282aa2b2abf" = "08f9f34a7f5ecb7400da817aec2277ea80504d08c7a55511a62466c64b67e33e"
+"5896043ac3f37ed31229cb32b110bf9aacd58aca" = "3164b8489f0a0c431dc2c18201baf175d7d1d5aadae04eca403c17db212e97aa"
