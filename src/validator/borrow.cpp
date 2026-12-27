@@ -6690,7 +6690,11 @@ namespace av
           f.keeps_outer.insert(i);
           f.keeps_slots.insert(i);
         }
-        if (!f.running && op->getBody() && relied_on(op) && !vouched(op, true))
+        // A module may leave out the function that it is written in. Then that is checked with the file that has it,
+        // like every function without a body here.
+        const auto *in = dyn_cast<FunctionDecl>(op->getParent()->getDeclContext());
+        const bool elsewhere = op->isFromASTFile() && in && !in->hasBody();
+        if (!f.running && op->getBody() && !elsewhere && relied_on(op) && !vouched(op, true))
           m_unit.error(op->getLocation(), "unsupported", "this lambda cannot be checked where it is written");
         return f;
       }
