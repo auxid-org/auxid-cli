@@ -44,8 +44,9 @@ jobs:
         with:
           submodules: true
 
+      # The last three are for the packages, which the last step builds. `auxid packages` names them.
       - name: Install Ninja and ccache
-        run: sudo apt-get update && sudo apt-get install -y ninja-build ccache libzstd-dev libudev-dev
+        run: sudo apt-get update && sudo apt-get install -y ninja-build ccache libzstd-dev libudev-dev libgtk-4-dev libwebkitgtk-6.0-dev
 
       # The version that the validator is built from, because it reads modules that this compiler writes.
       - name: Install Clang 23
