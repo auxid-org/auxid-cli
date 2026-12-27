@@ -163,7 +163,7 @@ auto in_a_lambda() -> int
 }
 
 const int g_divided = divide(0); // expect: needs-trusted
-constexpr Text g_text("x", 100);   // expect: needs-trusted
+constexpr Text g_text("x", 100);   // expect: needs-trusted expect: not-sync
 
 auto by_default(int x = divide(0)) -> int // expect: needs-trusted
 {
