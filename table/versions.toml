@@ -1,10 +1,11 @@
 # Which libauxid was tested with which auxid. table/README.md says how to change it.
-serial = "1"
+serial = "2"
 
 [tools]
-"0.15.4" = ["0.15.9"]
+"0.15.4" = ["0.15.10", "0.15.9"]
 
 [libauxid]
+"0.15.10" = "7cca3f8d4d2305c347b3619137e54d8f588fb1c3"
 "0.15.9" = "837019344c90a5304246ade0e25c22d77dcef5da"
 "0.15.8" = "c23ace90178d962b461888dddcf45296afe1da32"
 "0.15.7" = "6b5974d9111703ca2d3b8f5a30fb8cec97ac2899"
@@ -15,6 +16,7 @@ serial = "1"
 "0.14.2" = "e6be64feff5760446f4b4ae4cd6538efb8e00a01"
 
 [sha256]
+"7cca3f8d4d2305c347b3619137e54d8f588fb1c3" = "1b19467e296618250e6fa9bafb828c7c853821fe31b1951af63c319bf0b31094"
 "837019344c90a5304246ade0e25c22d77dcef5da" = "2ecb4d1a430914ef1d796092b4a8f870fa37cb42e0e57887f57d3c2d1b00def9"
 "c23ace90178d962b461888dddcf45296afe1da32" = "13664dcaea867fb38295c72e5eb2e8cae52876c387d0ac25e158366708fc52c6"
 "6b5974d9111703ca2d3b8f5a30fb8cec97ac2899" = "8bc80c2eed142c4b921cf55b6d579f18ece3ab72fc71fa06cf1ec2fd30efe9a9"

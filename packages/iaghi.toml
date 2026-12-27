@@ -8,6 +8,7 @@ modules = ["iaghi", "iaghi.types", "iaghi.utils"]
 exclude = []
 
 [versions]
+"0.15.10" = "fc55d9bb6eb12b453d78eaa4a1365a3e62163f8b"
 "0.15.9" = "fc55d9bb6eb12b453d78eaa4a1365a3e62163f8b"
 
 [sha256]
