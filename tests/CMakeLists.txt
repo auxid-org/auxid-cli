@@ -59,7 +59,7 @@ foreach(path IN LISTS suites)
 endforeach()
 
 # Builds Auxid, twice.
-set_tests_properties(cli proofs PROPERTIES TIMEOUT 2400)
+set_tests_properties(cli proofs packages fix PROPERTIES TIMEOUT 2400)
 # It runs four provers at a time, and each of them has a limit of a minute.
 set_tests_properties(proofs PROPERTIES PROCESSORS 4)
 
