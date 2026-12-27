@@ -9786,6 +9786,9 @@ namespace av
         if (const auto reason = v->hasGlobalStorage() ? trusted_reason(v) : std::nullopt;
             reason && v->isFirstDecl() && m_unit.profile_of(v) == Profile::Strict)
           note_trusted(v, *reason);
+        if (m_unit.is_checked(v->getLocation()) && !trusted_reason(v) &&
+            !(v->getDeclContext()->isFunctionOrMethod() && trusted_reason(cast<Decl>(v->getDeclContext()))))
+          check_shared_global(m_unit, v);
         const Expr *init = v->hasGlobalStorage() && !v->getType()->isDependentType() ? v->getInit() : nullptr;
         if (!init || init->isValueDependent() || m_unit.profile_of(v) != Profile::Strict || trusted_reason(v) ||
             (v->getDeclContext()->isFunctionOrMethod() && trusted_reason(cast<Decl>(v->getDeclContext()))))

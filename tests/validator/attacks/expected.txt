@@ -1608,6 +1608,8 @@ own/hole_exits.cpp:16 destroyed-global
 own/hole_exits.cpp:22 destroyed-global
 own/hole_exits.cpp:28 destroyed-global
 own/hole_exits.cpp:29 destroyed-global
+own/hole_exits.cpp:33 not-sync
+own/hole_exits.cpp:34 not-sync
 own/hole_written.cpp:10 banned
 own/hole_written.cpp:12 hidden-code
 own/hole_written.cpp:15 hidden-code

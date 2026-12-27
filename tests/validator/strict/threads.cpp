@@ -333,3 +333,82 @@ class AU_SEND("") NoReason // expect: trusted-reason
 class AU_SEND("a reason", maybe) Unknown // expect: spec
 {
 };
+
+// ---- Globals, which every thread can use without being handed them
+
+constinit const int limit = 3;
+constexpr std::string_view title = "title";
+constexpr std::array<const char *, 2> names{"a", "b"};
+const int &same = limit;
+constinit const Tagged<int> tagged{};
+
+struct AU_SEND("only one thread at a time has it") Alone
+{
+  AU_TRUSTED("the only one that has it") auto next() const -> int { return ++const_cast<int &>(m_n); }
+
+private:
+  int m_n = 0;
+};
+
+constinit const Alone alone{};             // expect: not-sync
+
+// A lock of a kernel: only trusted code can derive from its base, and that is the promise.
+class AU_SEND("whoever derives from it promises that") AU_SYNC("whoever derives from it promises that") Lock
+{
+public:
+  Lock(const Lock &) = delete;
+  auto operator=(const Lock &) -> Lock & = delete;
+
+protected:
+  AU_NEEDS_TRUSTED("that it is a lock") constexpr Lock() {}
+  ~Lock() = default;
+};
+
+class Spin final : public Lock
+{
+public:
+  AU_TRUSTED("only one gets out of take()") constexpr Spin() {}
+  AU_TRUSTED("stands for a lock") auto take() const -> int { return ++const_cast<int &>(m_n); }
+
+private:
+  int m_n = 0;
+};
+
+class Unsaid : public Lock
+{
+public:
+  AU_TRUSTED("does not say it for those that derive from it") constexpr Unsaid() {}
+  AU_TRUSTED("stands for a lock") auto take() const -> int { return ++const_cast<int &>(m_n); }
+
+private:
+  int m_n = 0;
+};
+
+template <typename T, typename L>
+class AU_SEND("owns its value", send) AU_SYNC("the lock lets one thread in at a time", send) Behind
+{
+  L m_lock;
+  T m_value{};
+
+public:
+  auto take() const -> int { return m_lock.take(); }
+};
+
+constinit const Spin spin{};
+constinit const Behind<Alone, Spin> behind{};
+constinit const Behind<int, Unsaid> unsaid{}; // expect: not-sync
+AU_TRUSTED("only the main thread uses it") constinit const Alone vouched{};
+constinit thread_local const Alone own{};
+
+struct Has
+{
+  static constexpr int fine = 1;
+  static constinit const Alone wrong; // expect: not-sync
+};
+
+auto locals() -> int
+{
+  static const Alone kept{}; // expect: not-sync
+  const Alone mine{};
+  return kept.next() + mine.next() + alone.next() + behind.take();
+}

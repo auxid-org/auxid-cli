@@ -83,6 +83,26 @@ namespace av
       }
     };
 
+    // Whether a base class says AU_SEND or AU_SYNC, and only trusted code can derive from it, because its constructors
+    // are AU_NEEDS_TRUSTED. Then who wrote the class has promised it, for example that a lock of a kernel works.
+    auto is_promised(const CXXRecordDecl *r, bool sync) -> bool
+    {
+      if (!r->hasDefinition() || !r->isEffectivelyFinal())
+        return false;
+      bool promised = false;
+      r->forallBases([&](const CXXRecordDecl *b) {
+        const auto m = mark_of(b, sync);
+        promised |= m && m->args.empty() && !b->ctors().empty() && llvm::all_of(b->ctors(), [](const auto *c) {
+                      return c->isDeleted() ||
+                             llvm::any_of(c->template specific_attrs<AnnotateAttr>(), [](const AnnotateAttr *x) {
+                               return x->getAnnotation() == "au::needs_trusted";
+                             });
+                    });
+        return true;
+      });
+      return promised;
+    }
+
     // The functions a class has of its own, as written: also the templates, and friends defined inside it.
     auto functions_of(const CXXRecordDecl *r) -> std::vector<const FunctionDecl *>
     {
@@ -234,6 +254,8 @@ namespace av
           const bool both = m->args.empty();
           return arguments(r, name, both || m->args == "send", both || m->args == "sync");
         }
+        if (is_promised(r, sync))
+          return "";
         const Profile p = m_unit.profile_of(r);
         if (p != Profile::Strict && p != Profile::Trusted)
           return name + " is in a " + profile_name(p) + " file, and does not say " + mark;
@@ -431,6 +453,17 @@ namespace av
                               : ""),
                  notes);
     }
+  }
+
+  auto check_shared_global(Unit &unit, const VarDecl *v) -> void
+  {
+    // One that is not const cannot be used at all, and each thread has its own of a thread_local one.
+    if (!v->hasGlobalStorage() || v->getTLSKind() != VarDecl::TLS_None || v->getType()->isDependentType() ||
+        !v->getType().getNonReferenceType().isConstQualified())
+      return;
+    if (const std::string why = Threads(unit, v->getLocation()).why_not(v->getType().getNonReferenceType(), true);
+        !why.empty())
+      unit.error(v->getLocation(), "not-sync", "every thread can use '" + v->getNameAsString() + "', but " + why);
   }
 
   auto check_thread_marks(Unit &unit, const CXXRecordDecl *r) -> void

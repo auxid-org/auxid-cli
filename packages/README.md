@@ -4,7 +4,7 @@ One file for each library that `auxid add package` offers. Only libraries by IAS
 
 A commit goes into `[versions]` only after `auxid validate` found nothing in it, with these tools, as Strict, and its tests passed. Leave old versions in: projects that use them are checked against this list. The newest is first.
 
-The name of a version is the version of libauxid that it was tested with, such as `0.15.8`. When a package changes and libauxid does not, the new version gets a fourth number: `0.15.8.1`, and then `0.15.8.2`.
+The name of a version is the version of libauxid that it was tested with, such as `0.15.9`. When a package changes and libauxid does not, the new version gets a fourth number: `0.15.8.1`, and then `0.15.8.2`.
 
 Several packages can come from one repository. Then each has the same `folder`, the same `[versions]`, and these keys:
 

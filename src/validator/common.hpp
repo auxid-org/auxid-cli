@@ -491,6 +491,8 @@ private:
   // Checks what a call hands to other threads.
   auto check_threads(Unit &unit, const clang::FunctionDecl *f, llvm::ArrayRef<const clang::Expr *> args,
                      clang::SourceLocation loc) -> void;
+  // A global that threads share without anything that starts one: its type must allow that.
+  auto check_shared_global(Unit &unit, const clang::VarDecl *v) -> void;
   auto check_thread_marks(Unit &unit, const clang::CXXRecordDecl *r) -> void;
   auto thread_marks_text(const clang::CXXRecordDecl *r) -> std::string;
 

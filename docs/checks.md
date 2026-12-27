@@ -1320,7 +1320,9 @@ auto shares_const() -> void
 }
 ```
 
-**Fix:** put it in a `Mutex`, or make it `const`.
+It is also reported for a `const` global or `static` in a Strict file whose type is not sync, for example a `Cell`. Every thread can use it, although nothing hands it to one.
+
+**Fix:** put it in a `Mutex`, or make it `const`. A type of your own with trusted code needs `AU_SYNC("reason")`, if it is true.
 
 ## Build flags
 

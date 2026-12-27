@@ -8,7 +8,7 @@ modules = ["lavista"]
 exclude = ["third_party/"]
 
 [versions]
-"0.15.8" = "242dbd21b43ae5cd9406b707c820d94a921623f8"
+"0.15.9" = "242dbd21b43ae5cd9406b707c820d94a921623f8"
 
 [sha256]
 "242dbd21b43ae5cd9406b707c820d94a921623f8" = "ac83aca462ad5c5053b6a5e4ae6cec7983979171e42b2e3d942d9fb06c13164e"

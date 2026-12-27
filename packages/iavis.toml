@@ -9,7 +9,7 @@ modules = ["iavis", "iavis.canvas2d", "iavis.scene2d", "iavis.spatial", "iavis.t
 exclude = []
 
 [versions]
-"0.15.8" = "4ece0193c30e8d36592239186f09972c53737e04"
+"0.15.9" = "4ece0193c30e8d36592239186f09972c53737e04"
 
 [sha256]
 "4ece0193c30e8d36592239186f09972c53737e04" = "eb0dfeaf52eb98d141d3874cfaaa4cb1737a667addab6da1719f3b1fd9cddb54"
