@@ -222,7 +222,8 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
 
     def make(*args, code=0):
         done = subprocess.run([sys.executable, ROOT / "tools/table.py", *args], capture_output=True, text=True,
-                              env=env | {"AUXID_TABLE": str(real), "AUXID_TABLE_SIGNERS": str(d / "signers"), "AUXID_TABLE_OUT": str(d / "out")})
+                              env=env | {"AUXID_TABLE": str(real), "AUXID_TABLE_SIGNERS": str(d / "signers"), "AUXID_TABLE_OUT": str(d / "out")} |
+                              {f"GIT_{who}_{what}": "a@b.c" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")})
         out = done.stdout + done.stderr
         expect(f"exit code of table.py {args}", done.returncode == code, f"{done.returncode}\n{out}")
         return out

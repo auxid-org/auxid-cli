@@ -138,7 +138,8 @@ def main():
                 files = [("README.md", README), ("auxid.table", text)]
                 tree = git(d, "mktree", text="".join(
                     f"100644 blob {git(d, 'hash-object', '-w', '--stdin', text=t).strip()}\t{n}\n" for n, t in files)).strip()
-                who = [x for k in ("name", "email") for x in ("-c", f"user.{k}=" + git(ROOT, "config", f"user.{k}").strip())]
+                set_here = {k: git(ROOT, "config", "--default", "", "--get", k).strip() for k in ("user.name", "user.email")}
+                who = [x for k, v in set_here.items() if v for x in ("-c", f"{k}={v}")]
                 commit = git(d, *who, "commit-tree", tree, *(["-p", parent] if parent else []), "-m", f"Table {serial_of(text)}").strip()
                 git(d, "push", "-q", SOURCE, f"{commit}:{BRANCH}")
             print(f"published, serial {serial_of(text)}")
