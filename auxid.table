@@ -1,0 +1,270 @@
+format = "1"
+serial = "1"
+
+[tools]
+"0.15.4" = ["0.15.9"]
+
+[libauxid]
+"0.15.9" = "837019344c90a5304246ade0e25c22d77dcef5da"
+"0.15.8" = "c23ace90178d962b461888dddcf45296afe1da32"
+"0.15.7" = "6b5974d9111703ca2d3b8f5a30fb8cec97ac2899"
+"0.15.6" = "13e622e5de47bec9eb7ce4fbccffc570db3c1266"
+"0.15.5" = "bf01e330b32193620dd9ce117e930abf566aa971"
+"0.15.4" = "81beb6774e6635f709c6a7732ef2eb924ba26b6a"
+"0.15.3" = "38046926a9965f34b4da22ebb145518c136ccca1"
+"0.14.2" = "e6be64feff5760446f4b4ae4cd6538efb8e00a01"
+
+["sha256 libauxid"]
+"837019344c90a5304246ade0e25c22d77dcef5da" = "2ecb4d1a430914ef1d796092b4a8f870fa37cb42e0e57887f57d3c2d1b00def9"
+"c23ace90178d962b461888dddcf45296afe1da32" = "13664dcaea867fb38295c72e5eb2e8cae52876c387d0ac25e158366708fc52c6"
+"6b5974d9111703ca2d3b8f5a30fb8cec97ac2899" = "8bc80c2eed142c4b921cf55b6d579f18ece3ab72fc71fa06cf1ec2fd30efe9a9"
+"13e622e5de47bec9eb7ce4fbccffc570db3c1266" = "86f094e42804b61958a35dd2c5a33449a2cf537502e3c24c4bcc7ac38f0c71de"
+"bf01e330b32193620dd9ce117e930abf566aa971" = "f96fa3dae4306cfb1443107df12a0de47d80aa972ea2e7740e657acb4be379ad"
+"81beb6774e6635f709c6a7732ef2eb924ba26b6a" = "517ab467c997b2dfb8d510539a61d08e49a9e900779e0314c482d663bf740d23"
+"38046926a9965f34b4da22ebb145518c136ccca1" = "b596878480e54875701700b953479b7ec22bb3d6120b8ce67c7031609e09f6a6"
+"e6be64feff5760446f4b4ae4cd6538efb8e00a01" = "df9c1e0446dd3c844ee968955a869ce76b35877c517f274295d57ec8490b518b"
+
+["package iaghi"]
+"name" = "iaghi"
+"about" = "Graphics and compute on the GPU, over Vulkan, or over WebGPU in the browser. Vulkan needs a GPU with Vulkan 1.3. Not run on macOS yet"
+"url" = "https://github.com/auxid-org/iaghi.git"
+"license" = "Apache-2.0"
+"target" = "IAGHI"
+"modules" = ["iaghi", "iaghi.types", "iaghi.utils"]
+"exclude" = []
+
+["versions iaghi"]
+"0.15.9" = "fc55d9bb6eb12b453d78eaa4a1365a3e62163f8b"
+
+["sha256 iaghi"]
+"fc55d9bb6eb12b453d78eaa4a1365a3e62163f8b" = "029e1aaf97de6ceb51870d5717de531debd79406c8948bcec2943d52a3aef202"
+
+["package iamath"]
+"name" = "iamath"
+"about" = "Vectors, matrices and quaternions for graphics, with the memory layout of GLM and angles that know their unit"
+"url" = "https://github.com/auxid-org/iamath.git"
+"license" = "Apache-2.0"
+"target" = "iamath"
+"modules" = ["iamath"]
+"exclude" = []
+
+["versions iamath"]
+"0.15.9" = "a53ae578d6d9b08eb16f677418b46bfaae607509"
+"0.15.7" = "a53ae578d6d9b08eb16f677418b46bfaae607509"
+"0.15.6" = "a53ae578d6d9b08eb16f677418b46bfaae607509"
+"0.15.5" = "a53ae578d6d9b08eb16f677418b46bfaae607509"
+"0.15.4" = "a53ae578d6d9b08eb16f677418b46bfaae607509"
+"0.14.2" = "a53ae578d6d9b08eb16f677418b46bfaae607509"
+
+["sha256 iamath"]
+"a53ae578d6d9b08eb16f677418b46bfaae607509" = "ad3527b4326061cda682517cebc4bdfd306c05c33c3897d88cc9a90823031991"
+
+["package ianet-crypto"]
+"name" = "ianet-crypto"
+"about" = "Cryptography with AWS-LC: hashes, signatures, key exchange and encryption. Windows needs NASM"
+"url" = "https://github.com/auxid-org/ianet.git"
+"license" = "Apache-2.0"
+"target" = "ianet-crypto"
+"folder" = "ianet"
+"code" = "crypto/"
+"parts_variable" = "IANET_PARTS"
+"parts" = ["crypto"]
+"modules" = ["ianet.crypto"]
+"exclude" = []
+
+["versions ianet-crypto"]
+"0.15.9" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+"0.15.7" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+"0.15.6" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+"0.15.5" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+
+["sha256 ianet-crypto"]
+"d7619b8ebb8c7f1d48eceab20bcabb424309b4b7" = "47c495c3768020ac8a1994ec2bef305020ac50a350782ef4f86f92f6f44481ef"
+
+["package ianet-http"]
+"name" = "ianet-http"
+"about" = "HTTP/1.x messages, read and written in pieces, without a socket"
+"url" = "https://github.com/auxid-org/ianet.git"
+"license" = "Apache-2.0"
+"target" = "ianet-http"
+"folder" = "ianet"
+"code" = "http/"
+"parts_variable" = "IANET_PARTS"
+"parts" = ["http"]
+"modules" = ["ianet.http"]
+"exclude" = []
+
+["versions ianet-http"]
+"0.15.9" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+"0.15.7" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+"0.15.6" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+"0.15.5" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+
+["sha256 ianet-http"]
+"d7619b8ebb8c7f1d48eceab20bcabb424309b4b7" = "47c495c3768020ac8a1994ec2bef305020ac50a350782ef4f86f92f6f44481ef"
+
+["package ianet-net"]
+"name" = "ianet-net"
+"about" = "TCP and UDP sockets, and the addresses of the network"
+"url" = "https://github.com/auxid-org/ianet.git"
+"license" = "Apache-2.0"
+"target" = "ianet-net"
+"folder" = "ianet"
+"code" = "net/"
+"parts_variable" = "IANET_PARTS"
+"parts" = ["net"]
+"modules" = ["ianet.net"]
+"exclude" = []
+
+["versions ianet-net"]
+"0.15.9" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+"0.15.7" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+"0.15.6" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+"0.15.5" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+
+["sha256 ianet-net"]
+"d7619b8ebb8c7f1d48eceab20bcabb424309b4b7" = "47c495c3768020ac8a1994ec2bef305020ac50a350782ef4f86f92f6f44481ef"
+
+["package ianet-tls"]
+"name" = "ianet-tls"
+"about" = "TLS 1.3 and 1.2 for a client and a server, without a socket. Windows needs NASM"
+"url" = "https://github.com/auxid-org/ianet.git"
+"license" = "Apache-2.0"
+"target" = "ianet-tls"
+"folder" = "ianet"
+"code" = "tls/"
+"parts_variable" = "IANET_PARTS"
+"parts" = ["tls"]
+"modules" = ["ianet.tls"]
+"exclude" = []
+
+["versions ianet-tls"]
+"0.15.9" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+"0.15.7" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+"0.15.6" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+"0.15.5" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+
+["sha256 ianet-tls"]
+"d7619b8ebb8c7f1d48eceab20bcabb424309b4b7" = "47c495c3768020ac8a1994ec2bef305020ac50a350782ef4f86f92f6f44481ef"
+
+["package ianet-web"]
+"name" = "ianet-web"
+"about" = "A web server and a web client, with HTTPS. Windows needs NASM"
+"url" = "https://github.com/auxid-org/ianet.git"
+"license" = "Apache-2.0"
+"target" = "ianet-web"
+"folder" = "ianet"
+"code" = "web/"
+"parts_variable" = "IANET_PARTS"
+"parts" = ["net", "http", "tls", "web"]
+"modules" = ["ianet.web", "ianet.net", "ianet.http", "ianet.tls"]
+"exclude" = []
+
+["versions ianet-web"]
+"0.15.9" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+"0.15.7" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+"0.15.6" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+"0.15.5" = "d7619b8ebb8c7f1d48eceab20bcabb424309b4b7"
+
+["sha256 ianet-web"]
+"d7619b8ebb8c7f1d48eceab20bcabb424309b4b7" = "47c495c3768020ac8a1994ec2bef305020ac50a350782ef4f86f92f6f44481ef"
+
+["package ianet"]
+"name" = "ianet"
+"about" = "Networking: TCP and UDP sockets, HTTP/1.x client and server, and TLS 1.3"
+"url" = "https://github.com/auxid-org/ianet.git"
+"license" = "Apache-2.0"
+"target" = "IANET"
+"modules" = ["ianet", "ianet.http", "ianet.tls", "ianet.https", "ianet.crypto"]
+"replaced_by" = ["ianet-net", "ianet-http", "ianet-crypto", "ianet-tls", "ianet-web"]
+"exclude" = ["src/hpp/vendor/", "src/cpp/vendor/"]
+
+["versions ianet"]
+"0.15.4" = "2e04c0d202d60c1aedc8b6127a3e2647d052e891"
+"0.14.2" = "2e04c0d202d60c1aedc8b6127a3e2647d052e891"
+"0.14.1" = "93a1b2079b4cf7f017ba78d05fcd33b329c85b17"
+"0.13.0" = "93a1b2079b4cf7f017ba78d05fcd33b329c85b17"
+"0.12.0" = "93a1b2079b4cf7f017ba78d05fcd33b329c85b17"
+
+["sha256 ianet"]
+"2e04c0d202d60c1aedc8b6127a3e2647d052e891" = "31d4abf804f1261f8c32578783f30c40769f0e072ac1758715a8259de4249b87"
+"93a1b2079b4cf7f017ba78d05fcd33b329c85b17" = "ea3252fad4afb4f6cc86ac4df7fde0cef68db84d9e53a965a31a0349089d45f0"
+
+["package iausb"]
+"name" = "iausb"
+"about" = "USB devices: finding them, and bulk transfers, on top of libusb. Linux needs libudev (libudev-dev on Ubuntu)"
+"url" = "https://github.com/auxid-org/iausb.git"
+"license" = "Apache-2.0"
+"target" = "iausb"
+"modules" = ["iausb"]
+"exclude" = []
+
+["versions iausb"]
+"0.15.9" = "b073bbebdf1dc0e25a2aff56cdcbbb4d6056fa48"
+"0.15.7" = "33acaabb71ca7d5a14ab6edfbac3de065bcd258f"
+"0.15.6" = "33acaabb71ca7d5a14ab6edfbac3de065bcd258f"
+"0.15.5" = "33acaabb71ca7d5a14ab6edfbac3de065bcd258f"
+"0.15.4" = "33acaabb71ca7d5a14ab6edfbac3de065bcd258f"
+"0.14.2" = "bb30aa3ab791826c9c90fc079450b9a1076481ba"
+"0.14.1" = "bb30aa3ab791826c9c90fc079450b9a1076481ba"
+"0.13.0" = "bb30aa3ab791826c9c90fc079450b9a1076481ba"
+"0.12.0" = "bb30aa3ab791826c9c90fc079450b9a1076481ba"
+
+["sha256 iausb"]
+"b073bbebdf1dc0e25a2aff56cdcbbb4d6056fa48" = "03875ca81f16178a146245c969c41dde6a8a4c8a3bbd609ca64efb0d79ebc2ab"
+"33acaabb71ca7d5a14ab6edfbac3de065bcd258f" = "68819bb2497f142bb90e70cacc77ff43fe7faa5c384fb25ceea30542aac5ceb0"
+"bb30aa3ab791826c9c90fc079450b9a1076481ba" = "277c842a90677c8439d9e0879ad9181ca5ff7f480c06a095ac40f8ac3a843f8a"
+
+["package iavis"]
+"name" = "iavis"
+"about" = "3D scenes and 2D canvases on the GPU, on top of iaghi. Not run on macOS yet"
+"url" = "https://github.com/auxid-org/iavis.git"
+"license" = "Apache-2.0"
+"target" = "IAVis"
+"needs" = ["iamath", "iaghi"]
+"modules" = ["iavis", "iavis.canvas2d", "iavis.scene2d", "iavis.spatial", "iavis.text"]
+"exclude" = []
+
+["versions iavis"]
+"0.15.9" = "4ece0193c30e8d36592239186f09972c53737e04"
+
+["sha256 iavis"]
+"4ece0193c30e8d36592239186f09972c53737e04" = "eb0dfeaf52eb98d141d3874cfaaa4cb1737a667addab6da1719f3b1fd9cddb54"
+
+["package impaws"]
+"name" = "impaws"
+"about" = "Loads 3D assets: glTF, FBX, OBJ, STL and PLY, with their materials, skeletons and animations"
+"url" = "https://github.com/auxid-org/impaws.git"
+"license" = "Apache-2.0"
+"target" = "impaws"
+"needs" = ["iamath"]
+"submodules" = ["vendor/cgltf", "vendor/ufbx"]
+"modules" = ["impaws"]
+"exclude" = ["vendor/"]
+
+["versions impaws"]
+"0.15.9" = "5896043ac3f37ed31229cb32b110bf9aacd58aca"
+
+["sha256 impaws"]
+"5896043ac3f37ed31229cb32b110bf9aacd58aca" = "3164b8489f0a0c431dc2c18201baf175d7d1d5aadae04eca403c17db212e97aa"
+
+["package lavista"]
+"name" = "lavista"
+"about" = "Desktop apps whose window content is a web page. Linux needs GTK 4 and WebKitGTK 6 (libgtk-4-dev and libwebkitgtk-6.0-dev on Ubuntu)"
+"url" = "https://github.com/auxid-org/lavista.git"
+"license" = "Apache-2.0"
+"target" = "LaVista"
+"modules" = ["lavista"]
+"exclude" = ["third_party/"]
+
+["versions lavista"]
+"0.15.9" = "242dbd21b43ae5cd9406b707c820d94a921623f8"
+
+["sha256 lavista"]
+"242dbd21b43ae5cd9406b707c820d94a921623f8" = "ac83aca462ad5c5053b6a5e4ae6cec7983979171e42b2e3d942d9fb06c13164e"
+-----BEGIN SSH SIGNATURE-----
+U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgJuw4JlSvmGC8ZaNr309vXEWq7Q
+gBb5QjWXGFBkN2PCcAAAALYXV4aWQtdGFibGUAAAAAAAAABnNoYTUxMgAAAFMAAAALc3No
+LWVkMjU1MTkAAABAgbq8gAfym5NOopznCar0jKyUqdrU47QO70vMOiQaymhO8DUcyXmmYz
+vSGhQDPACFylwUCmuDRq1RTEGCWqdHBw==
+-----END SSH SIGNATURE-----
