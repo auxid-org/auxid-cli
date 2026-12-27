@@ -3307,8 +3307,8 @@ namespace av
 
     auto Checker::check_type(QualType t, SourceLocation loc, bool top) -> bool
     {
-      const auto bad = [&](const std::string &rule, const std::string &text) {
-        m_unit.error(loc, rule, text);
+      const auto bad = [&](const std::string &rule, const std::string &text, std::vector<Note> notes = {}) {
+        m_unit.error(loc, rule, text, std::move(notes));
         return false;
       };
       t = t.getCanonicalType();
@@ -3397,9 +3397,11 @@ namespace av
         if (is_foreign_numbers(r))
           m_unit.foreign_types.insert(r->getDefinition());
         else if (!is_known(r) && !in_std(r))
-          return bad("unknown-library", "'" + r->getQualifiedNameAsString() +
-                                            "' comes from a system header, and the validator does not know what it "
-                                            "leads to. Keep it inside a small trusted class or function");
+          return bad("unknown-library",
+                     "'" + r->getQualifiedNameAsString() +
+                         "' comes from a system header, and the validator does not know what it "
+                         "leads to. Keep it inside a small trusted class or function",
+                     m_unit.why_not_relied_on(r));
         else if (!is_known(r))
           return bad("unknown-library", "'" + r->getQualifiedNameAsString() +
                                             "' is not in the validator's model of the standard library" +
@@ -3409,8 +3411,10 @@ namespace av
                                                                              "its type does not show"));
       }
       else if (p != Profile::Strict && p != Profile::Trusted && !trusted_reason(r))
-        return bad("unchecked-call", "'" + r->getQualifiedNameAsString() + "' is defined in a " +
-                                         std::string(profile_name(p)) + " file, so Strict cannot rely on it");
+        return bad("unchecked-call",
+                   "'" + r->getQualifiedNameAsString() + "' is defined in a " + std::string(profile_name(p)) +
+                       " file, so Strict cannot rely on it",
+                   m_unit.why_not_relied_on(r));
       if (p != Profile::System && r->hasDefinition())
         for (const CXXBaseSpecifier &b : r->bases())
         {
@@ -6248,7 +6252,8 @@ namespace av
                      "'" + name + "' is " +
                          (p == Profile::System ? std::string("a system function")
                                                : "in a " + std::string(profile_name(p)) + " file") +
-                         ", so Strict cannot rely on it. Call it from a trusted block");
+                         ", so Strict cannot rely on it. Call it from a trusted block",
+                     foreign ? std::vector<Note>{} : m_unit.why_not_relied_on(p == profile || !def ? f : def));
         return out;
       }
       const auto *method = dyn_cast<CXXMethodDecl>(f);

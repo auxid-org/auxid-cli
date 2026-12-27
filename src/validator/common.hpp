@@ -302,6 +302,8 @@ public:
     auto error(clang::SourceLocation loc, std::string rule, std::string text, std::vector<Note> notes = {},
                std::optional<Offer> offer = std::nullopt) -> void;
     auto warning(clang::SourceLocation loc, std::string rule, std::string text) -> void;
+    // What to do about a declaration that Strict cannot rely on because of its file. Said once per file.
+    auto why_not_relied_on(const clang::Decl *d) -> std::vector<Note>;
     // Notes that the program relies on `f` to stop it when it is called wrongly. Reported once per file.
     auto need_hardening(const clang::FunctionDecl *f, clang::SourceLocation loc) -> void;
     std::set<const clang::CXXRecordDecl *> foreign_types; // Classes of other libraries that Strict code here holds.
@@ -354,8 +356,9 @@ public:
 private:
     std::map<clang::FileID, Profile> m_profiles;
     std::map<clang::FileID, Origin> m_origins;
-    std::set<std::string> undefined;    // The checks that are missing,
-    clang::SourceLocation undefined_at; // and the first place that needs one.
+    std::set<clang::FileID> m_explained; // Files that why_not_relied_on has spoken about.
+    std::set<std::string> undefined;     // The checks that are missing,
+    clang::SourceLocation undefined_at;  // and the first place that needs one.
 
     auto need(unsigned needs, clang::SourceLocation loc) -> void;
 

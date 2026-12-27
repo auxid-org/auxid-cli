@@ -161,6 +161,25 @@ namespace av
     return origin == Origin::Believed ? Profile::Strict : options.default_profile;
   }
 
+  auto Unit::why_not_relied_on(const Decl *d) -> std::vector<Note>
+  {
+    const auto &sm = ctx.getSourceManager();
+    const SourceLocation loc = sm.getExpansionLoc(d->getLocation());
+    const FileID id = sm.getFileID(loc);
+    if (loc.isInvalid() || m_explained.count(id) != 0 || origin_of(loc) == Origin::Excluded)
+      return {};
+    std::string text;
+    if (sm.isInSystemHeader(loc))
+      text = "this file was found in a folder of system headers. If it belongs to your project, give the compiler that "
+             "folder with -I and not with -isystem (in CMake: without SYSTEM)";
+    else if (origin_of(loc) == Origin::Project && m_profiles.count(id) == 0)
+      text = "this file has no AU_PROFILE. If it is ready for Strict, AU_PROFILE(strict) in it is enough";
+    else
+      return {};
+    m_explained.insert(id);
+    return {note(loc, std::move(text))};
+  }
+
   auto Unit::source(SourceLocation loc) -> Source &
   {
     const auto &sm = ctx.getSourceManager();

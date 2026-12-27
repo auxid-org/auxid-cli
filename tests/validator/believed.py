@@ -127,4 +127,23 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     ok = lines == [(6, "unknown-library")]
     bad += not ok
     print(("ok: " if ok else "FAIL: ") + "numbers through a module" + ("" if ok else f"\n{lines}\n{done.stdout}"))
+# Notes say what to do about a header that Strict cannot rely on, once per header.
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+    here = pathlib.Path(tmp).resolve()
+    (here / "far").mkdir()
+    (here / "far/box.hpp").write_text("#pragma once\nnamespace far { struct Box { int *p; }; }\n")
+    (here / "near.hpp").write_text("#pragma once\nauto near_by(int a) -> int;\n")
+    (here / "main.cpp").write_text('#include "near.hpp"\n#include <box.hpp>\n' + HEAD + "AU_PROFILE(strict);\n"
+                                   "auto a(int x) -> int { return near_by(x); }\nauto b(int x) -> int { return near_by(x); }\n"
+                                   "auto c(const far::Box &) -> void {}\nauto d(const far::Box &) -> void {}\n")
+    for how, exclude, notes in (("-isystem", [], ["AU_PROFILE(strict) in it is enough", "with -I and not with -isystem"]),
+                                ("-I", [], ["AU_PROFILE(strict) in it is enough"] * 2),
+                                ("-isystem", ["--exclude=far/"], ["AU_PROFILE(strict) in it is enough"])):
+        done = subprocess.run([TOOL, "check", "--compliance=off", *exclude, "main.cpp", "--", *BASE[1:], *ALL, how, "far"],
+                              cwd=here, capture_output=True, text=True)
+        out = done.stdout + done.stderr
+        said = [line for line in out.splitlines() if "note: this file" in line]
+        ok = done.returncode == 1 and len(said) == len(notes) and all(any(n in line for line in said) for n in notes)
+        bad += not ok
+        print(("ok: " if ok else "FAIL: ") + " ".join(["what to do about a header,", how, *exclude]) + ("" if ok else f"\n{out}"))
 sys.exit(bad != 0)
