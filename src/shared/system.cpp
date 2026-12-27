@@ -9,6 +9,7 @@
 
 #include "system.hpp"
 
+#include <llvm/ADT/STLExtras.h>
 #include <llvm/Support/raw_ostream.h>
 #include <llvm/ADT/StringExtras.h>
 #include <llvm/Support/CommandLine.h>
@@ -71,14 +72,13 @@ namespace av
   auto is_in(StringRef file, const std::vector<std::string> &places) -> bool
   {
     const std::string all = "/" + file.str() + "/";
-    for (const std::string &p : places)
-    {
-      StringRef name = StringRef(p).trim("/");
+    const auto has = [&all](StringRef place) {
+      StringRef name = place.trim("/");
       name.consume_front("./");
-      if (!name.empty() && StringRef(all).contains("/" + name.str() + "/"))
-        return true;
-    }
-    return false;
+      return !name.empty() && StringRef(all).contains("/" + name.str() + "/");
+    };
+    // A whole path may be below the current directory, and then `file` does not begin like it.
+    return llvm::any_of(places, [&has](const std::string &p) { return has(p) || (is_outside(p) && has(shorten(p))); });
   }
 
   auto set_env(const char *name, const std::string &value) -> void

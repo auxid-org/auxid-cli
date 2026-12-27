@@ -138,12 +138,13 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
                                    "auto c(const far::Box &) -> void {}\nauto d(const far::Box &) -> void {}\n")
     for how, exclude, notes in (("-isystem", [], ["AU_PROFILE(strict) in it is enough", "with -I and not with -isystem"]),
                                 ("-I", [], ["AU_PROFILE(strict) in it is enough"] * 2),
-                                ("-isystem", ["--exclude=far/"], ["AU_PROFILE(strict) in it is enough"])):
+                                ("-isystem", ["--exclude=far/"], ["AU_PROFILE(strict) in it is enough"]),
+                                ("-isystem", [f"--exclude={here}/far"], ["AU_PROFILE(strict) in it is enough"])):
         done = subprocess.run([TOOL, "check", "--compliance=off", *exclude, "main.cpp", "--", *BASE[1:], *ALL, how, "far"],
                               cwd=here, capture_output=True, text=True)
         out = done.stdout + done.stderr
         said = [line for line in out.splitlines() if "note: this file" in line]
         ok = done.returncode == 1 and len(said) == len(notes) and all(any(n in line for line in said) for n in notes)
         bad += not ok
-        print(("ok: " if ok else "FAIL: ") + " ".join(["what to do about a header,", how, *exclude]) + ("" if ok else f"\n{out}"))
+        print(("ok: " if ok else "FAIL: ") + " ".join(["what to do about a header,", how, *exclude]).replace(str(here), "…") + ("" if ok else f"\n{out}"))
 sys.exit(bad != 0)
