@@ -10,6 +10,7 @@
 #pragma once
 
 #include "project.hpp"
+#include "table.hpp"
 
 namespace cli
 {
@@ -19,6 +20,8 @@ namespace cli
   auto add_files(const Args &given) -> int;
 
   // The target with the code of the project. Programs keep it in a library of its own, for the tests.
+  // The newest Auxid that was tested with these tools. Its hash is empty if it is the one of this release.
+  auto tested_library(bool look) -> Library;
   auto code_target(const Project &p) -> std::string;
   // Puts a line at the end of a CMake command, as in add_library(name ... <here>). `after` has to be in it too.
   // Nothing if there is no such command.

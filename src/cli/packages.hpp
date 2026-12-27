@@ -17,6 +17,13 @@ namespace cli
   auto list_packages(const Args &given) -> int;
   // auxid add package <name>[@version]
   auto add_package(const Args &given) -> int;
+  // auxid update
+  auto update(const Args &given) -> int;
+  // The SHA-256 of all files at a commit, with those of the submodules that are named. git itself only has SHA-1. Empty
+  // if something is not there.
+  auto hash_files(const std::filesystem::path &dir, const std::string &commit, const Args &submodules) -> std::string;
+  // Of the Auxid in a project.
+  auto library_version(const std::filesystem::path &root) -> std::string;
   // What it is, and how to use it. False if there is no such package.
   auto print_package(llvm::StringRef name) -> bool;
   // Where its source is in the project, with a slash at the end, and slashes on Windows too. Empty if there is no such

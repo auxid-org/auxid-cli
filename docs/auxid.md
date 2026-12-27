@@ -10,6 +10,7 @@ One command for every tool of Auxid. What the tools themselves can do is in guid
 | `add class`, `source`, `test` | Makes a file in it, with everything around the code. |
 | `add package <name>` | Adds a library by IASoft that was validated. [More](#packages) |
 | `packages [words]` | Lists those libraries |
+| `update` | Moves the Auxid and the packages of the project to the newest tested versions. [More](#versions) |
 | `build [targets]` | Compiles the project |
 | `test [name]` | Compiles it, and runs its tests |
 | `run [program] [-- arguments]` | Compiles it, and starts it |
@@ -34,7 +35,7 @@ One command for every tool of Auxid. What the tools themselves can do is in guid
 auxid new executable Hello --license=mit --description="Says hello." --yes
 ```
 
-`auxid new --help` lists all options, types and licenses. The project gets the version of Auxid that these tools were tested with, as a git submodule in `libauxid`. `--auxid=latest` takes the newest release instead, and `--auxid=<url>#<tag>` any other. Its `AGENTS.md` tells AI agents how to work in it.
+`auxid new --help` lists all options, types and licenses. The project gets the newest version of Auxid that was tested with these tools, as a git submodule in `libauxid`. `--auxid=bundled` takes the one that these tools were built with, which needs no [table](#versions), `--auxid=latest` the newest release, and `--auxid=<url>#<tag>` any other. Its `AGENTS.md` tells AI agents how to work in it.
 
 ```bash
 auxid add class HttpClient --about="Sends requests to one server."
@@ -220,9 +221,27 @@ auxid add package <name>
 - `auxid help <name>` lists what it has, and `auxid help <name>::<function>` says more about one
 - With `believe` in `auxid.toml`, its marks count as checked. `auxid validate` refuses that if the package was changed, or is at a commit that is not on the list. Then nothing is checked, and the exit code is 2
 - What was downloaded has to be exactly what was validated. The list has the SHA-256 of all files of each version, and `auxid add package`, `auxid build` and `auxid validate` stop if it differs, or if a file was changed. This also covers other people's code that a package keeps as a submodule. What the CMake of a package downloads is pinned to a commit or a SHA-256
+- Without a version, the newest one that fits is taken: one that was tested with these tools, and that is not newer than the Auxid of the project
 - A package that needs others brings them: `auxid add package iavis` adds `iamath` and `iaghi` first
 - Some packages are parts of one repository, such as `ianet-http` and `ianet-web`. They share a folder in `packages/` and always have the same version. Only the parts that you add, and those that they need, are compiled
 - Run it again for the newest version, or with `<name>@<version>` for another one. The list comes with these tools, so update them first
+
+## Versions
+
+New versions of Auxid and of the packages do not need new tools. `auxid new`, `auxid add package`, `auxid packages` and `auxid update` read a hosted table, which says what was tested with these tools. A project keeps its versions until you run
+
+```bash
+auxid update
+```
+
+which moves `libauxid` and all packages together. What you changed yourself, or what is at a commit of your own, stays as it is.
+
+- IASoft signs the table, and the public key is inside `auxid`. A table that is not signed, or that is older than one that this computer has seen, is not used
+- The table has the SHA-256 of all files of each version, and what is downloaded has to match it
+- Without a network, the last good table is used, or what came with these tools. `AUXID_TABLE=none` turns the lookup off
+- `auxid build`, `auxid test` and `auxid validate` never look anything up. If a package is newer than these tools, the project gets a copy of the table in `packages/auxid.table`. Commit it: other computers and CI use it to check the package, and check its signature too
+
+[table/README.md](https://github.com/auxid-org/auxid-cli/blob/main/table/README.md) has the details.
 
 ## Looking things up
 

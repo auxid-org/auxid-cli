@@ -2,6 +2,10 @@ name: CI
 
 on:
   workflow_dispatch:
+    inputs:
+      libauxid:
+        description: Test with this commit of libauxid instead of the submodule
+        default: ""
   push:
     branches: [ "main" ]
     tags: [ "v*" ]
@@ -43,6 +47,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
+
+      - name: Take another libauxid
+        if: inputs.libauxid != ''
+        env:
+          COMMIT: ${{ inputs.libauxid }}
+        shell: bash
+        run: |
+          git -C libauxid fetch --depth=1 origin "$COMMIT"
+          git -C libauxid checkout --detach "$COMMIT"
 
       # The last three are for the packages, which the last step builds. `auxid packages` names them.
       - name: Install Ninja and ccache
@@ -118,6 +131,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
+
+      - name: Take another libauxid
+        if: inputs.libauxid != ''
+        env:
+          COMMIT: ${{ inputs.libauxid }}
+        shell: bash
+        run: |
+          git -C libauxid fetch --depth=1 origin "$COMMIT"
+          git -C libauxid checkout --detach "$COMMIT"
 
       - uses: ilammy/msvc-dev-cmd@v1
 

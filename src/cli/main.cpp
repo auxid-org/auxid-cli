@@ -406,6 +406,7 @@ namespace
       "  new [type] [name]   make a new project. In a terminal, it asks what you want\n"
       "  add <what> <name>   make a class, source or test in the project, or add a package\n"
       "  packages [words]    list the libraries that can be added\n"
+      "  update              move Auxid and the packages of the project to the newest tested versions\n"
       "  build [targets]     compile the project\n"
       "  test [name]         compile it, and run its tests\n"
       "  fuzz [program]      try many inputs made from the cases, also against another program\n"
@@ -443,6 +444,8 @@ auto main(int argc, const char **argv) -> int
     return cli::add_files(given);
   if (command == "packages")
     return cli::list_packages(given);
+  if (command == "update")
+    return cli::update(given);
   if (command == "build" || command == "test" || command == "fuzz" || command == "run" || command == "profile")
     return cli::build(command, given);
   if (command == "run-cases" && given.size() == 1) // For the validator, so it is not in the usage.

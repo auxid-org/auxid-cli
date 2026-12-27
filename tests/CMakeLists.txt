@@ -20,6 +20,7 @@ set(suites
     cli/install
     cli/packages
     cli/questions
+    cli/table
     migrate/migrate
     migrate/fix
     migrate/remove
@@ -50,7 +51,7 @@ foreach(path IN LISTS suites)
     add_test(NAME ${suite}
              COMMAND Python3::Interpreter "${CMAKE_CURRENT_LIST_DIR}/${path}.py" $<TARGET_FILE:auxid-validator>)
     set_tests_properties(${suite} PROPERTIES TIMEOUT 900
-                         ENVIRONMENT_MODIFICATION "PYTHONUTF8=set:1;PYTHONUNBUFFERED=set:1")
+                         ENVIRONMENT_MODIFICATION "PYTHONUTF8=set:1;PYTHONUNBUFFERED=set:1;AUXID_TABLE=set:none")
     # Some suites also compile code. They need Clang, and use the one that builds the validator if it is.
     if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
         set_tests_properties(${suite} PROPERTIES ENVIRONMENT "AUXID_CLANG=${CMAKE_CXX_COMPILER}")

@@ -123,3 +123,17 @@ function(auxid_fetch_clang)
 endfunction()
 
 auxid_fetch_clang()
+
+# Checks the signature of the hosted table. Only its two C files are used, not its own build.
+FetchContent_Declare(
+    monocypher
+    GIT_REPOSITORY https://github.com/LoupVaillant/Monocypher.git
+    GIT_TAG        0d85f98c9d9b0227e42cf795cb527dff372b40a4 # 4.0.2
+    SOURCE_SUBDIR  no-cmake-here
+)
+FetchContent_MakeAvailable(monocypher)
+add_library(auxid_monocypher STATIC
+    "${monocypher_SOURCE_DIR}/src/monocypher.c"
+    "${monocypher_SOURCE_DIR}/src/optional/monocypher-ed25519.c"
+)
+target_include_directories(auxid_monocypher SYSTEM PUBLIC "${monocypher_SOURCE_DIR}/src" "${monocypher_SOURCE_DIR}/src/optional")

@@ -16,6 +16,7 @@
 #include "paint.hpp"
 #include "places.hpp"
 #include "system.hpp"
+#include "table.hpp"
 #include "toml.hpp"
 
 #include <llvm/ADT/STLExtras.h>
@@ -41,7 +42,9 @@ namespace cli
     {
       std::string name;
       std::string commit;
-      std::string hash; // Of its files, as hash_of() makes it.
+      std::string hash;       // Of its files, as hash_files() makes it.
+      bool is_offered = true; // Otherwise it was not tested with these tools.
+      bool is_hosted = false; // It is only in the hosted table.
     };
 
     struct Package
@@ -63,8 +66,101 @@ namespace cli
       std::vector<Version> versions; // The newest is first.
     };
 
-    // Everything that is offered, by name.
-    auto all_packages(std::string &why) -> std::vector<Package>
+    // A package has the version of the Auxid that it was tested with. A fourth number is a later one for the same
+    // Auxid.
+    auto auxid_of(StringRef version) -> StringRef
+    {
+      const size_t third = version.find('.', version.find('.', version.find('.') + 1) + 1);
+      return version.count('.') > 2 ? version.take_front(third) : version;
+    }
+
+    auto read_package(const std::vector<Setting> &settings, const std::string &file, std::string &why)
+        -> std::optional<Package>
+    {
+      Package p;
+      std::map<std::string, std::string> hashes;
+      const std::map<std::string, std::string *> texts = {
+          {"name", &p.name},     {"about", &p.about},   {"url", &p.url},   {"license", &p.license},
+          {"target", &p.target}, {"folder", &p.folder}, {"code", &p.code}, {"parts_variable", &p.parts_variable}};
+      const std::map<std::string, Args *> lists = {{"modules", &p.modules},       {"exclude", &p.exclude},
+                                                   {"parts", &p.parts},           {"needs", &p.needs},
+                                                   {"submodules", &p.submodules}, {"replaced_by", &p.replaced_by}};
+      for (const Setting &s : settings)
+        if (s.table == "versions" && !s.is_list)
+          p.versions.push_back({s.key, s.values[0], ""});
+        else if (s.table == "sha256" && !s.is_list)
+          hashes[s.key] = s.values[0];
+        else if (const auto l = lists.find(s.key); s.table == "package" && l != lists.end() && s.is_list)
+          *l->second = s.values;
+        else if (const auto t = texts.find(s.key); s.table == "package" && t != texts.end() && !s.is_list)
+          *t->second = s.values[0];
+        else
+        {
+          why = file + ":" + std::to_string(s.line) + ": '" + s.key + "' is unknown";
+          return std::nullopt;
+        }
+      for (Version &v : p.versions)
+        v.hash = hashes[v.commit];
+      if (any_of(p.versions, [](const Version &v) { return v.hash.size() != 64; }))
+      {
+        why = file + " has a version without its sha256";
+        return std::nullopt;
+      }
+      if (p.name.empty() || p.url.empty() || p.target.empty() || p.versions.empty() ||
+          p.parts.empty() != p.parts_variable.empty())
+      {
+        why = file + " is not complete";
+        return std::nullopt;
+      }
+      if (p.folder.empty())
+        p.folder = p.name;
+      return p;
+    }
+
+    // Adds the packages of a table to the others, and the versions that are new.
+    auto add_table(std::vector<Package> &all, const Table &table) -> void
+    {
+      std::map<std::string, std::vector<Setting>> by_name;
+      for (Setting s : table.packages)
+      {
+        const auto [kind, name] = StringRef(s.table).split(' ');
+        const std::string of = name.str();
+        s.table = kind.str();
+        by_name[of].push_back(std::move(s));
+      }
+      for (const auto &[name, settings] : by_name)
+      {
+        std::string why;
+        auto p = read_package(settings, name, why);
+        if (!p || p->name != name)
+          continue; // It has something that these tools do not know yet, so they cannot add it right.
+        for (Version &v : p->versions)
+        {
+          v.is_hosted = true;
+          v.is_offered = is_contained(table.supported, auxid_of(v.name));
+        }
+        const auto old = find_if(all, [&](const Package &x) { return x.name == name; });
+        if (old == all.end())
+        {
+          all.push_back(std::move(*p));
+          continue;
+        }
+        // The table can be older than these tools. What describes the package comes from the one with the newest
+        // version.
+        std::vector<Version> versions = old->versions;
+        for (const Version &v : p->versions)
+          if (none_of(versions, [&](const Version &x) { return x.name == v.name; }))
+            versions.push_back(v);
+        stable_sort(versions, [](const Version &a, const Version &b) { return is_newer(a.name, b.name); });
+        if (is_newer(p->versions[0].name, old->versions[0].name))
+          *old = std::move(*p);
+        old->versions = std::move(versions);
+      }
+    }
+
+    // Every package, by name: those of this release, and those of the hosted table and of the one in the project. With
+    // `look`, the hosted one is fetched.
+    auto all_packages(std::string &why, const Project *project, bool look = false) -> std::vector<Package>
     {
       std::vector<Package> found;
       std::error_code failed;
@@ -79,44 +175,18 @@ namespace cli
           why = file + ":" + why;
           return {};
         }
-        Package p;
-        std::map<std::string, std::string> hashes;
-        const std::map<std::string, std::string *> texts = {
-            {"name", &p.name},     {"about", &p.about},   {"url", &p.url},   {"license", &p.license},
-            {"target", &p.target}, {"folder", &p.folder}, {"code", &p.code}, {"parts_variable", &p.parts_variable}};
-        const std::map<std::string, Args *> lists = {{"modules", &p.modules},       {"exclude", &p.exclude},
-                                                     {"parts", &p.parts},           {"needs", &p.needs},
-                                                     {"submodules", &p.submodules}, {"replaced_by", &p.replaced_by}};
-        for (const Setting &s : *settings)
-          if (s.table == "versions" && !s.is_list)
-            p.versions.push_back({s.key, s.values[0], ""});
-          else if (s.table == "sha256" && !s.is_list)
-            hashes[s.key] = s.values[0];
-          else if (const auto l = lists.find(s.key); s.table == "package" && l != lists.end() && s.is_list)
-            *l->second = s.values;
-          else if (const auto t = texts.find(s.key); s.table == "package" && t != texts.end() && !s.is_list)
-            *t->second = s.values[0];
-          else
-          {
-            why = file + ":" + std::to_string(s.line) + ": '" + s.key + "' is unknown";
-            return {};
-          }
-        for (Version &v : p.versions)
-          v.hash = hashes[v.commit];
-        if (any_of(p.versions, [](const Version &v) { return v.hash.size() != 64; }))
-        {
-          why = file + " has a version without its sha256";
+        auto p = read_package(*settings, file, why);
+        if (!p)
           return {};
-        }
-        if (p.name.empty() || p.url.empty() || p.target.empty() || p.versions.empty() ||
-            p.parts.empty() != p.parts_variable.empty())
-        {
-          why = file + " is not complete";
-          return {};
-        }
-        if (p.folder.empty())
-          p.folder = p.name;
-        found.push_back(std::move(p));
+        found.push_back(std::move(*p));
+      }
+      if (std::getenv("AUXID_PACKAGES") == nullptr)
+      {
+        if (const Table *table = newest_table(look))
+          add_table(found, *table);
+        if (project)
+          if (const auto table = project_table(project->root))
+            add_table(found, *table);
       }
       sort(found, [](const Package &a, const Package &b) { return a.name < b.name; });
       return found;
@@ -236,15 +306,6 @@ namespace cli
       return good;
     }
 
-    // The SHA-256 of all files at a commit. git itself only has SHA-1. Empty if something is not there.
-    auto hash_of(const Package &p, const fs::path &dir, const std::string &commit) -> std::string
-    {
-      std::string lines;
-      if (!list_files(dir, commit, "", p.submodules, lines))
-        return "";
-      return toHex(SHA256::hash(arrayRefFromStringRef(lines)), true);
-    }
-
     // Puts a text into a list of auxid.toml. The rest of the file stays as somebody wrote it.
     auto add_to_list(StringRef text, StringRef table, StringRef key, StringRef value) -> std::optional<std::string>
     {
@@ -359,12 +420,61 @@ namespace cli
         outs() << ", and also " << join(p.modules.begin() + 1, p.modules.end(), ", ");
       outs() << ". Look it up: " << paint(Color::Cyan, "auxid help " + p.name) << "\n";
     }
+
+    // The newest one that was tested with these tools, and that is not newer than the Auxid of the project. If all are
+    // newer, the newest.
+    auto best_version(const Package &p, const std::string &library) -> const Version *
+    {
+      const Version *best = nullptr;
+      for (const Version &v : p.versions)
+      {
+        if (!v.is_offered)
+          continue;
+        if (library.empty() || !is_newer(auxid_of(v.name), library))
+          return &v;
+        if (best == nullptr)
+          best = &v;
+      }
+      return best;
+    }
+
+    // Without it, another computer could not know a version that is newer than its tools.
+    auto keep_table(const Project &p, const Version &version, bool agent) -> bool
+    {
+      const Table *table = version.is_hosted ? newest_table(false) : nullptr;
+      const auto old = project_table(p.root);
+      if (!table || (old && old->serial >= table->serial))
+        return true;
+      if (!write(p.root / PROJECT_TABLE, table->text))
+        return false;
+      outs() << (agent ? "changed" : paint(Color::Yellow, "changed")) << " " << PROJECT_TABLE
+             << ". Commit it with the rest\n";
+      return true;
+    }
   } // namespace
+
+  auto hash_files(const fs::path &dir, const std::string &commit, const Args &submodules) -> std::string
+  {
+    std::string lines;
+    if (!list_files(dir, commit, "", submodules, lines))
+      return "";
+    return toHex(SHA256::hash(arrayRefFromStringRef(lines)), true);
+  }
+
+  auto library_version(const fs::path &root) -> std::string
+  {
+    const std::string text = read((root / "libauxid/CMakeLists.txt").string()).value_or("");
+    return StringRef(text)
+        .split("project(Auxid VERSION ")
+        .second.take_while([](char c) { return isDigit(c) || c == '.'; })
+        .str();
+  }
 
   auto print_package(StringRef name) -> bool
   {
     std::string why;
-    const std::vector<Package> all = all_packages(why);
+    const auto project = read_project(why);
+    const std::vector<Package> all = all_packages(why, project ? &*project : nullptr);
     const auto p = find_if(all, [&](const Package &x) { return name == x.name; });
     if (p == all.end())
       return false;
@@ -372,7 +482,6 @@ namespace cli
            << "\n";
     if (!p->replaced_by.empty())
       outs() << "  Use these now: " << join(p->replaced_by, ", ") << "\n";
-    const auto project = read_project(why);
     if (project && !commit_of(project->root / folder_of(*p)).empty())
       outs() << "  import " << join(p->modules, "; import ") << ";\n";
     else if (p->replaced_by.empty())
@@ -383,7 +492,7 @@ namespace cli
   auto code_of_package(const Project &p, StringRef name) -> std::string
   {
     std::string why;
-    for (const Package &x : all_packages(why))
+    for (const Package &x : all_packages(why, &p))
       if (name == x.name)
         return (p.root / folder_of(x) / x.code / "").generic_string();
     return "";
@@ -402,10 +511,13 @@ namespace cli
       else if (a != "--agent")
         words.push_back(StringRef(a).lower());
     std::string why;
-    const std::vector<Package> all = all_packages(why);
+    const auto project = read_project(why);
     if (!why.empty())
       return fail(why);
-    const auto project = read_project(why);
+    const std::string library = project ? library_version(project->root) : "";
+    const std::vector<Package> all = all_packages(why, project ? &*project : nullptr, true);
+    if (!why.empty())
+      return fail(why);
     bool any = false;
     for (const Package &p : all)
     {
@@ -418,9 +530,12 @@ namespace cli
         has.clear(); // An older or a newer package of the same repository.
       if (!p.replaced_by.empty() && !knows(p, has))
         continue;
+      const Version *best = best_version(p, library);
+      if (best == nullptr)
+        continue;
       any = true;
       const auto version = find_if(p.versions, [&](const Version &v) { return v.commit == has; });
-      outs() << paint(Color::Bold, p.name) << " " << p.versions[0].name << "  " << p.about << ". " << p.license
+      outs() << paint(Color::Bold, p.name) << " " << best->name << "  " << p.about << ". " << p.license
              << (has.empty()                   ? std::string()
                  : version == p.versions.end() ? ". Here at a commit that was not validated"
                                                : ". Here at " + version->name)
@@ -449,7 +564,10 @@ namespace cli
     if (names.size() != 1)
       return usage(errs());
     std::string why;
-    const std::vector<Package> all = all_packages(why);
+    const auto p = read_project(why);
+    if (!p)
+      return fail(why);
+    const std::vector<Package> all = all_packages(why, &*p, true);
     if (!why.empty())
       return fail(why);
     const auto [name, wanted] = StringRef(names[0]).split('@');
@@ -459,9 +577,13 @@ namespace cli
     if (!package->replaced_by.empty() && wanted.empty())
       return fail("'" + name + "' was replaced by " + join(package->replaced_by, ", ") + ". 'auxid packages " + name +
                   "' describes them. For the old one, name its version: " + name + "@" + package->versions[0].name);
-    const auto version =
-        find_if(package->versions, [&](const Version &v) { return wanted.empty() || wanted == v.name; });
-    if (version == package->versions.end())
+    const Version *version = wanted.empty() ? best_version(*package, library_version(p->root)) : nullptr;
+    for (const Version &v : package->versions)
+      if (v.name == wanted)
+        version = &v;
+    if (version == nullptr && wanted.empty())
+      return fail("no version of " + name + " was tested with these tools. Install auxid again to update them");
+    if (version == nullptr)
     {
       Args known;
       for (const Version &v : package->versions)
@@ -469,9 +591,6 @@ namespace cli
       return fail(name + " has no version " + wanted + " that was validated. There is " + join(known, ", "));
     }
 
-    const auto p = read_project(why);
-    if (!p)
-      return fail(why);
     if (!p->found || p->name.empty() || p->type.empty())
       return fail(Twine("this needs a project that 'auxid new' made, with a 'name' and a 'type' in ") + PROJECT_FILE);
     if (StringRef(p->type).starts_with("legacy_") && !package->modules.empty())
@@ -484,7 +603,11 @@ namespace cli
       const auto needed = find_if(all, [&](const Package &x) { return x.name == need; });
       if (needed == all.end())
         return fail(name + " needs the package '" + need + "', which is not on the list");
-      Args add = {need + "@" + version->name};
+      std::string at = version->name;
+      for (const Version &v : reverse(needed->versions))
+        if (v.is_offered && auxid_of(v.name) == auxid_of(version->name))
+          at = v.name; // The newest of them, because that is the last one here.
+      Args add = {need + "@" + at};
       if (agent)
         add.push_back("--agent");
       if (const int code = add_package(add); code != 0)
@@ -513,7 +636,7 @@ namespace cli
         if (run("git", update) != 0)
           return false;
       }
-      if (hash_of(*package, dir, version->commit) == version->hash)
+      if (hash_files(dir, version->commit, package->submodules) == version->hash)
         return true;
       problem = "what came from " + package->url + " is not " + package->name + " " + version->name +
                 " as it was validated: its SHA-256 differs. Do not use it, and please report this";
@@ -546,6 +669,8 @@ namespace cli
       if (run("git", {"-C", p->root.string(), "add", folder_of(*package)}) != 0)
         return fail("git cannot add " + folder_of(*package));
       say(Color::Yellow, "changed", folder_of(*package) + " to " + version->name);
+      if (!keep_table(*p, *version, agent))
+        return fail("cannot write " + Twine(PROJECT_TABLE));
     }
     if (!has.empty() && is_linked)
     {
@@ -600,6 +725,8 @@ namespace cli
       return fail(why);
 
     const auto write_all = [&] {
+      if (!keep_table(*p, *version, agent))
+        return fail("cannot write " + Twine(PROJECT_TABLE));
       for (const auto &[path, text] : changed)
       {
         if (!write(p->root / path, text))
@@ -657,10 +784,13 @@ namespace cli
       if (!name.consume_front("packages/"))
         continue;
       if (all.empty())
-        all = all_packages(why);
+        all = all_packages(why, &p);
       if (!why.empty())
         return why;
       const auto package = find_if(all, [&](const Package &x) { return name == x.folder && x.replaced_by.empty(); });
+      if (package == all.end() && fs::exists(p.root / PROJECT_TABLE) && !project_table(p.root))
+        return std::string(PROJECT_TABLE) + " is not signed by IASoft, or needs newer tools, so packages/" +
+               name.str() + " cannot be checked. Get the file back with git, or run: auxid update";
       if (package == all.end())
         continue; // Somebody else's, and it was their decision to believe it.
       const fs::path dir = p.root / folder_of(*package);
@@ -694,12 +824,94 @@ namespace cli
       const std::string line = has + " " + known->hash + " " + folder + "\n";
       if (StringRef(seen).contains(line))
         continue;
-      if (hash_of(*package, dir, has) != known->hash)
+      if (hash_files(dir, has, package->submodules) != known->hash)
         return folder + " is not what was validated: its SHA-256 differs. Do not use it, and please report this";
       seen += line;
       if (!list.empty())
         write(list, seen);
     }
     return "";
+  }
+
+  auto update(const Args &given) -> int
+  {
+    bool agent = false;
+    for (const std::string &a : given)
+      if (a == "--agent")
+        agent = true;
+      else
+      {
+        const bool help = a == "--help" || a == "-h";
+        (help ? outs() : errs())
+            << "usage: auxid update [--agent]\n\nMoves the Auxid of the project and its packages to "
+               "the newest versions that were tested with these tools.\n";
+        return help ? 0 : 2;
+      }
+    std::string why;
+    const auto p = read_project(why);
+    if (!p)
+      return fail(why);
+    const fs::path dir = p->root / "libauxid";
+    const std::string where = dir.string();
+    const std::string has = commit_of(dir);
+    if (!p->found || has.empty())
+      return fail("this needs a project with Auxid as a submodule in libauxid, as 'auxid new' makes it");
+    const Table *table = newest_table(true);
+    const Library best = tested_library(false);
+    const std::string now = library_version(p->root);
+    const bool is_release = has == AUXID_LIBRARY_REF ||
+                            (table && any_of(table->libraries, [&](const Library &l) { return l.commit == has; }));
+    if (is_changed(dir))
+      return fail("libauxid has changes of yours, so it stays as it is");
+    if (has == best.commit || is_newer(now, best.version))
+      outs() << "libauxid " << now << " is the newest that was tested with these tools\n";
+    else if (!is_release)
+      outs() << "libauxid is at a commit that is no known release, so it stays there\n";
+    else
+    {
+      const Args quiet = {"-c", "advice.detachedHead=false", "-C", where, "checkout", "--quiet", "--detach"};
+      Args to = quiet;
+      to.push_back(best.commit);
+      if (run("git", {"-C", where, "fetch", "--quiet", "origin"}) != 0 || run("git", to) != 0)
+        return fail("cannot get libauxid " + best.version);
+      if (!best.hash.empty() && hash_files(dir, best.commit, {}) != best.hash)
+      {
+        Args back = quiet;
+        back.push_back(has);
+        run("git", back);
+        return fail("what was fetched is not libauxid " + best.version +
+                    " as it was tested: its SHA-256 differs. Do not use it, and please report this");
+      }
+      if (run("git", {"-C", p->root.string(), "add", "libauxid"}) != 0)
+        return fail("git cannot add libauxid");
+      outs() << (agent ? "changed" : paint(Color::Yellow, "changed")) << " libauxid from " << now << " to "
+             << best.version << "\n";
+    }
+    // One package of each folder is enough, because the others are in the same commit.
+    const std::vector<Package> all = all_packages(why, &*p, true);
+    if (!why.empty())
+      return fail(why);
+    Args done;
+    for (const Package &x : all)
+    {
+      const std::string at = commit_of(p->root / folder_of(x));
+      if (at.empty() || !x.replaced_by.empty() || is_contained(done, x.folder) ||
+          !has_word(read((p->root / "src/CMakeLists.txt").string()).value_or(""),
+                    "target_link_libraries(" + code_target(*p), x.target))
+        continue;
+      done.push_back(x.folder);
+      if (!knows(x, at))
+      {
+        outs() << folder_of(x) << " is at a commit that is no known version, so it stays there\n";
+        continue;
+      }
+      Args add = {x.name};
+      if (agent)
+        add.push_back("--agent");
+      if (const int code = add_package(add); code != 0)
+        return code;
+    }
+    outs() << "Next: " << paint(Color::Cyan, "auxid test") << " and " << paint(Color::Cyan, "auxid validate") << "\n";
+    return 0;
   }
 } // namespace cli

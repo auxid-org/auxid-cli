@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Writes the SHA-256 of every version in packages/ into its [sha256], or with --check says which are missing or wrong.
+"""Writes the SHA-256 of every version in packages/ and table/versions.toml into its [sha256], or with --check says which
+are missing or wrong.
 
 It downloads the packages. packages/README.md says what the hash is made of. This is separate from the code in
 src/cli/packages.cpp, so that a mistake in one of them shows.
@@ -18,18 +19,31 @@ import sys
 import tempfile
 import tomllib
 
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+TABLE = ROOT / "table/versions.toml"
+LIBRARY = "https://github.com/auxid-org/libauxid"
+
 
 def git(d, *args):
     return subprocess.run(["git", "-C", str(d), *args], check=True, capture_output=True).stdout
 
 
 def lines_of(d, commit, needed, before=""):
+    files = []
     for entry in git(d, "ls-tree", "-r", "-z", "--full-tree", commit).split(b"\0")[:-1]:
         about, path = entry.split(b"\t", 1)
-        mode, kind, name = about.decode().split()
+        files.append((*about.decode().split(), path))
+    # All of them from one process, because starting one for each file is slow on Windows.
+    ids = "".join(f"{name}\n" for _, kind, name, _ in files if kind == "blob")
+    contents = subprocess.run(["git", "-C", str(d), "cat-file", "--batch"], input=ids.encode(), check=True, capture_output=True).stdout
+    at = 0
+    for mode, kind, name, path in files:
         full = before.encode() + path
         if kind == "blob":
-            yield f"{mode} {hashlib.sha256(git(d, 'cat-file', 'blob', name)).hexdigest()} ".encode() + full + b"\n"
+            start = contents.index(b"\n", at) + 1  # After "<id> blob <size>".
+            size = int(contents[at:start].split()[2])
+            yield f"{mode} {hashlib.sha256(contents[start:start + size]).hexdigest()} ".encode() + full + b"\n"
+            at = start + size + 1
         elif full.decode() in needed:
             url = git(d, "config", "--blob", f"{commit}:.gitmodules", f"submodule.{path.decode()}.url").decode().strip()
             with tempfile.TemporaryDirectory() as sub:
@@ -50,16 +64,17 @@ def work(file):
     text = file.read_text()
     data = tomllib.loads(text)
     known = data.get("sha256", {})
-    commits = list(dict.fromkeys(data["versions"].values()))
-    now = hashes_of(data["package"], commits)
+    commits = list(dict.fromkeys((data["libauxid"] if file == TABLE else data["versions"]).values()))
+    now = hashes_of({"url": LIBRARY} if file == TABLE else data["package"], commits)
     if "--check" not in sys.argv:
         head = text.split("[sha256]")[0].rstrip()
         file.write_text(head + "\n\n[sha256]\n" + "".join(f'"{c}" = "{h}"\n' for c, h in now.items()), newline="\n")
     return [f"{file.name}: {c} is {h}, not {known.get(c)}" for c, h in now.items() if known.get(c) != h]
 
 
-files = sorted((pathlib.Path(__file__).resolve().parent.parent / "packages").glob("*.toml"))
-with concurrent.futures.ThreadPoolExecutor(6) as pool:
-    wrong = [w for found in pool.map(work, files) for w in found]
-print("\n".join(wrong) or "every hash is right")
-sys.exit("--check" in sys.argv and bool(wrong))
+if __name__ == "__main__":
+    files = [*sorted((ROOT / "packages").glob("*.toml")), TABLE]
+    with concurrent.futures.ThreadPoolExecutor(6) as pool:
+        wrong = [w for found in pool.map(work, files) for w in found]
+    print("\n".join(wrong) or "every hash is right")
+    sys.exit("--check" in sys.argv and bool(wrong))

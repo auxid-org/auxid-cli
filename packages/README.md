@@ -4,6 +4,8 @@ One file for each library that `auxid add package` offers. Only libraries by IAS
 
 A commit goes into `[versions]` only after `auxid validate` found nothing in it, with these tools, as Strict, and its tests passed. Leave old versions in: projects that use them are checked against this list. The newest is first.
 
+The name of a version is the version of libauxid that it was tested with, such as `0.15.8`. When a package changes and libauxid does not, the new version gets a fourth number: `0.15.8.1`, and then `0.15.8.2`.
+
 Several packages can come from one repository. Then each has the same `folder`, the same `[versions]`, and these keys:
 
 - `parts_variable`: the CMake variable that says which parts to build. `parts` has this one and those that it needs, in that order
@@ -12,8 +14,12 @@ Several packages can come from one repository. Then each has the same `folder`, 
 
 Two more keys are for a package that does not stand alone:
 
-- `needs`: other packages of this list. `auxid add package` adds them first, at the version with the same name, so each of them needs that version too
+- `needs`: other packages of this list. `auxid add package` adds them first, at their newest version for the same libauxid, so each of them needs one
 - `submodules`: git submodules in it that a build needs. Its `libauxid`, and what `needs` brings, are not among them, because the project has those
+
+## Publishing
+
+The tools bring this list, and also read it from a hosted table, so a new version needs no release. [table/README.md](../table/README.md) says how it is signed and published.
 
 ## Hashes
 

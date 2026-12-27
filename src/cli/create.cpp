@@ -363,18 +363,18 @@ namespace cli
       }
       if (!w.auxid)
       {
-        const auto at =
-            ask_choice("Auxid", {{"Bundled", "recommended: " AUXID_LIBRARY_VERSION ", tested with these tools"},
-                                 {"Latest", "the newest release"}});
+        const auto at = ask_choice("Auxid", {{"Tested", "recommended: the newest that was tested with these tools"},
+                                             {"Latest", "the newest release"}});
         if (!at)
           return false;
-        w.auxid = *at == 0 ? "bundled" : "latest";
+        w.auxid = *at == 0 ? "tested" : "latest";
       }
       return yes(w.tests, "Add tests?") && yes(w.git, "Make a git repository?");
     }
 
     // Auxid as a submodule of a new repository. An exit code.
-    auto add_library(const fs::path &root, const std::string &name, std::string source, std::string at) -> int
+    auto add_library(const fs::path &root, const std::string &name, std::string source, std::string at,
+                     const std::string &hash) -> int
     {
       Args local;
       if (fs::exists(source))
@@ -414,9 +414,28 @@ namespace cli
                           run("git", {"-C", root.string(), "add", "libauxid"}) != 0))
         return fail("the files are there, but " + source + " has no " + at + ". Choose another version in " + name +
                     "/libauxid");
+      if (!hash.empty() && hash_files(library, at, {}) != hash)
+      {
+        std::error_code failed;
+        fs::remove_all(library, failed);
+        return fail(
+            "the files are there, but what came from " + source +
+            " is not this version of Auxid as it was tested: its SHA-256 differs, so it was removed. Do not use "
+            "it, and please report this");
+      }
       return 0;
     }
   } // namespace
+
+  auto tested_library(bool look) -> Library
+  {
+    Library best{AUXID_LIBRARY_VERSION, AUXID_LIBRARY_REF, ""};
+    if (const Table *table = newest_table(look))
+      for (const Library &l : table->libraries)
+        if (is_contained(table->supported, l.version) && is_newer(l.version, best.version))
+          best = l;
+    return best;
+  }
 
   auto code_target(const Project &p) -> std::string
   {
@@ -562,12 +581,19 @@ namespace cli
         return fail("cannot write " + f.path.string());
     outs() << paint(Color::Green, "made") << " " << paint(Color::Bold, p.name) << ", " << type->what << "\n";
 
-    // The Auxid that these tools were built and tested with, and not the newest.
+    // An Auxid that was tested with these tools, and not the newest.
     std::string source = LIBRARY;
     std::string at = AUXID_LIBRARY_REF;
+    std::string hash;
     if (w->auxid == "latest")
       at = "latest";
-    else if (w->auxid && w->auxid != "bundled")
+    else if (!w->auxid || w->auxid == "tested")
+    {
+      const Library tested = tested_library(true);
+      at = tested.commit;
+      hash = tested.hash;
+    }
+    else if (w->auxid != "bundled")
     {
       source = *w->auxid;
       at.clear();
@@ -586,7 +612,7 @@ namespace cli
       return 0;
     }
     outs().flush();
-    if (const int code = add_library(p.root, p.name, source, at); code != 0)
+    if (const int code = add_library(p.root, p.name, source, at, hash); code != 0)
       return code;
     outs() << "Next: " << paint(Color::Cyan, "cd " + p.name) << ", and "
            << paint(Color::Cyan, StringRef(p.type).ends_with("executable") ? "auxid run" : "auxid test") << "\n";

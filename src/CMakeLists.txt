@@ -62,6 +62,7 @@ install(DIRECTORY "${library}/tests/cpp" DESTINATION share/auxid/library/tests C
 install(FILES cli/debug.py cli/sampler.cpp "${auxid_cli_ROOT}/lean-toolchain" DESTINATION share/auxid COMPONENT auxid)
 install(DIRECTORY "${auxid_cli_RESOURCE_DIR}/include" DESTINATION share/auxid/clang COMPONENT auxid)
 install(FILES "${auxid_cli_LLVM_LICENSE}" DESTINATION share/auxid RENAME LICENSE-LLVM COMPONENT auxid) # It is inside.
+install(FILES "${monocypher_SOURCE_DIR}/LICENCE.md" DESTINATION share/auxid RENAME LICENSE-MONOCYPHER COMPONENT auxid)
 install(DIRECTORY "${auxid_cli_ROOT}/include/auxid" DESTINATION include COMPONENT auxid)
 install(FILES "${auxid_cli_ROOT}/LICENSE-APACHE" "${auxid_cli_ROOT}/LICENSE-MIT" DESTINATION share/auxid COMPONENT auxid)
 

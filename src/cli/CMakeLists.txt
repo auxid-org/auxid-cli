@@ -20,6 +20,7 @@ auxid_add_tool(auxid
     packages.cpp
     profile.cpp
     project.cpp
+    table.cpp
     toml.cpp
     untested.cpp
 )
@@ -39,8 +40,20 @@ if(EXISTS "${library}/.git")
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${git_dir}/HEAD")
     endif()
 endif()
-set_source_files_properties(main.cpp create.cpp PROPERTIES COMPILE_DEFINITIONS
+set_source_files_properties(main.cpp create.cpp packages.cpp PROPERTIES COMPILE_DEFINITIONS
     "AUXID_LIBRARY_VERSION=\"${library_version}\";AUXID_LIBRARY_REF=\"${library_ref}\"")
+
+# The hosted table of versions, see table/README.md. Without a key in signers.pub, nothing is looked up.
+file(STRINGS "${auxid_cli_ROOT}/table/signers.pub" signers REGEX "^ssh-ed25519 ")
+list(TRANSFORM signers REPLACE "^ssh-ed25519 ([A-Za-z0-9+/=]+).*" "\\1")
+list(JOIN signers "," signers)
+file(STRINGS "${auxid_cli_ROOT}/table/versions.toml" serial REGEX "^serial = ")
+string(REGEX REPLACE "[^0-9]" "" serial "${serial}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${auxid_cli_ROOT}/table/signers.pub" "${auxid_cli_ROOT}/table/versions.toml")
+set_source_files_properties(table.cpp PROPERTIES COMPILE_DEFINITIONS
+    "AUXID_TABLE_SIGNERS=\"${signers}\";AUXID_TABLE_SERIAL=${serial}")
+target_link_libraries(auxid PRIVATE auxid_monocypher)
 
 # `auxid profile` reads the debug info of programs.
 target_link_libraries(auxid PRIVATE LLVMSymbolize)
