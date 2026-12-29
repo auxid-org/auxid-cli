@@ -42,6 +42,10 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     names = sorted(p.name for p in prefix.iterdir())
     expect("only what belongs to auxid", names == ["bin", "include", "share"] and len(list((prefix / "bin").iterdir())) == 3, names)
 
+    headers = prefix / "share/auxid/clang/include"
+    missing = [n for n in ("immintrin.h", "arm_neon.h", "arm_vector_types.h", "arm_sve.h") if not (headers / n).is_file()]
+    expect("headers of Clang for x86-64 and ARM64", not missing, missing)
+
     # A path of the source tree in the output would mean that it was used.
     code, out = run(here, auxid, "doctor")
     others = out.replace(str(prefix), "")  # The package itself may be in the source tree.

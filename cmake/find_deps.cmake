@@ -15,8 +15,9 @@ include(FetchContent)
 set(LLVM_ENABLE_PROJECTS "clang;clang-tools-extra" CACHE STRING "" FORCE)
 # Defaults that keep the build small; override any of them with -D.
 set(CLANG_TIDY_ENABLE_STATIC_ANALYZER OFF CACHE BOOL "") # Only a few checks of clang-tidy are used.
-# Clang parses code for every target regardless; this only selects code generators.
-set(LLVM_TARGETS_TO_BUILD "Native" CACHE STRING "")
+# Clang parses code for every target regardless; this only selects code generators, and which headers are generated:
+# without AArch64 there is no arm_neon.h, and code for ARM could only be checked on ARM.
+set(LLVM_TARGETS_TO_BUILD "Native;AArch64" CACHE STRING "")
 set(LLVM_INCLUDE_TESTS OFF CACHE BOOL "")
 set(LLVM_INCLUDE_BENCHMARKS OFF CACHE BOOL "")
 set(LLVM_INCLUDE_EXAMPLES OFF CACHE BOOL "")
