@@ -1,7 +1,8 @@
 # Which libauxid was tested with which auxid. table/README.md says how to change it.
-serial = "2"
+serial = "3"
 
 [tools]
+"0.15.5" = ["0.15.10", "0.15.9"]
 "0.15.4" = ["0.15.10", "0.15.9"]
 
 [libauxid]
